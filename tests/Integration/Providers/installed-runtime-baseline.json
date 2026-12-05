@@ -5,9 +5,9 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "083d1c3c453225ddc1a873915dbf8ced5f6de237",
+                "commit": "24e72e2a2827fc412a635b823f2387c9e01b70df",
                 "providers": {
-                    "Providers/AgentBridgeServiceProvider.php": "1c79153687d15325358381d806fc35bebcf12f80e43cefe51a2109e099ebd448",
+                    "Providers/AgentBridgeServiceProvider.php": "a968fd497bd11d742c99ed0f06c65a78b9a54c7c916d80c55d18fa4432f6e5d5",
                     "Providers/MigrationMetadataServiceProvider.php": "cb8b48ff8d8633c2882108fb68fa2dfde3de69421f0c84bed0cd4f4fbf3e0f38"
                 },
                 "configure": null
@@ -2203,6 +2203,82 @@
                                     ],
                                     "key": "capell.sites.search",
                                     "name": "Search sites",
+                                    "outputDataClass": "Capell\\AgentBridge\\Data\\CapabilityResultData",
+                                    "outputSchema": {
+                                        "properties": {
+                                            "data": {
+                                                "type": "object"
+                                            },
+                                            "message": {
+                                                "type": "string"
+                                            },
+                                            "ok": {
+                                                "type": "boolean"
+                                            },
+                                            "warnings": {
+                                                "items": {
+                                                    "type": "string"
+                                                },
+                                                "type": "array"
+                                            }
+                                        },
+                                        "required": [
+                                            "ok",
+                                            "message",
+                                            "data",
+                                            "warnings"
+                                        ],
+                                        "type": "object"
+                                    },
+                                    "policyAbility": null,
+                                    "public": false,
+                                    "requiredPackage": "capell-app/core",
+                                    "requiresConfirmation": false,
+                                    "risk": "read",
+                                    "scope": "capell.sites.read",
+                                    "server": "site",
+                                    "supportsPreview": true
+                                }
+                            ],
+                            "capell.sites.structure": [
+                                "Capell\\AgentBridge\\Data\\CapabilityData",
+                                {
+                                    "actionClass": "Capell\\AgentBridge\\Actions\\Sites\\InspectSiteStructureCapabilityAction",
+                                    "auditEvent": "capell_agent-bridge.sites.structure",
+                                    "category": "sites",
+                                    "commandPatterns": [],
+                                    "description": "List the themes, layouts, page types and block templates an allowed site can use, with the active theme marked. Returns names and keys only, never theme code or block contents.",
+                                    "discoveryPriority": 72,
+                                    "examples": [
+                                        "List the themes, layouts, page types and blocks I can use on the main website."
+                                    ],
+                                    "inputDataClass": "Capell\\AgentBridge\\Data\\Capabilities\\SiteReferenceCapabilityInputData",
+                                    "inputSchema": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                            "site": {
+                                                "description": "Site name, domain, URL, or ID. It may be omitted when there is one unambiguous default site.",
+                                                "type": [
+                                                    "string",
+                                                    "integer",
+                                                    "null"
+                                                ]
+                                            },
+                                            "site_id": {
+                                                "type": ["integer", "null"]
+                                            }
+                                        },
+                                        "type": "object"
+                                    },
+                                    "intents": [
+                                        "list themes",
+                                        "list layouts",
+                                        "list page types",
+                                        "list blocks",
+                                        "site structure"
+                                    ],
+                                    "key": "capell.sites.structure",
+                                    "name": "List site structure",
                                     "outputDataClass": "Capell\\AgentBridge\\Data\\CapabilityResultData",
                                     "outputSchema": {
                                         "properties": {

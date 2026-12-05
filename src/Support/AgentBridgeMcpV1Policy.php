@@ -11,6 +11,7 @@ use Capell\AgentBridge\Actions\Pages\ListPageAuthoringOptionsCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\SearchPagesCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\UpdateDraftPageCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\InspectSiteCapabilityAction;
+use Capell\AgentBridge\Actions\Sites\InspectSiteStructureCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\SearchSitesCapabilityAction;
 use Capell\AgentBridge\Contracts\CapellAgentBridgeCapabilityAction;
 use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
@@ -254,6 +255,7 @@ final class AgentBridgeMcpV1Policy
         return [
             'capell.sites.search' => $this->readDefinition('capell.sites.read', SearchSitesCapabilityAction::class, SearchSitesCapabilityInputData::class, CapabilitySchemas::searchSitesInput(), 'capell_agent-bridge.sites.search'),
             'capell.sites.inspect' => $this->readDefinition('capell.sites.read', InspectSiteCapabilityAction::class, SiteReferenceCapabilityInputData::class, CapabilitySchemas::siteReferenceInput(), 'capell_agent-bridge.sites.inspect'),
+            'capell.sites.structure' => $this->readDefinition('capell.sites.read', InspectSiteStructureCapabilityAction::class, SiteReferenceCapabilityInputData::class, CapabilitySchemas::siteReferenceInput(), 'capell_agent-bridge.sites.structure'),
             'capell.pages.search' => $this->readDefinition('capell.pages.read', SearchPagesCapabilityAction::class, SearchPagesCapabilityInputData::class, CapabilitySchemas::searchPagesInput(), 'capell_agent-bridge.pages.search'),
             'capell.pages.inspect' => $this->readDefinition('capell.pages.read', InspectPageCapabilityAction::class, PageReferenceCapabilityInputData::class, CapabilitySchemas::pageReferenceInput(includeContent: true), 'capell_agent-bridge.pages.inspect'),
             'capell.pages.authoring_options' => $this->readDefinition('capell.pages.read', ListPageAuthoringOptionsCapabilityAction::class, PageAuthoringOptionsCapabilityInputData::class, CapabilitySchemas::pageAuthoringOptionsInput(), 'capell_agent-bridge.pages.authoring_options'),
@@ -384,6 +386,7 @@ final class AgentBridgeMcpV1Policy
                     'next_cursor' => $this->nullableIntegerValue($data['next_cursor'] ?? null),
                 ],
                 'capell.sites.inspect' => ['site' => $this->site($this->array($data['site'] ?? null))],
+                'capell.sites.structure' => $this->siteStructure($data),
                 'capell.pages.search' => [
                     'query' => $this->string($data['query'] ?? null),
                     'count' => $this->integerValue($data['count'] ?? null),
@@ -445,6 +448,37 @@ final class AgentBridgeMcpV1Policy
                 'content' => $this->portableContent($translation['content'] ?? null),
             ]),
             'updated_at' => $this->string($page['updated_at'] ?? null),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function siteStructure(array $data): array
+    {
+        $option = fn (array $item): array => [
+            'id' => $this->integerValue($item['id'] ?? null),
+            'name' => $this->string($item['name'] ?? null),
+            'key' => $this->string($item['key'] ?? null),
+            'default' => (bool) ($item['default'] ?? false),
+        ];
+
+        return [
+            'site' => $this->namedKey($data['site'] ?? null),
+            'themes' => $this->arrayItems($data['themes'] ?? null, fn (array $theme): array => [
+                ...$option($theme),
+                'active' => (bool) ($theme['active'] ?? false),
+            ]),
+            'layouts' => $this->arrayItems($data['layouts'] ?? null, $option),
+            'page_types' => $this->arrayItems($data['page_types'] ?? null, $option),
+            'blocks' => $this->arrayItems($data['blocks'] ?? null, fn (array $block): array => [
+                'id' => $this->integerValue($block['id'] ?? null),
+                'name' => $this->string($block['name'] ?? null),
+                'key' => $this->string($block['key'] ?? null),
+                'description' => $this->string($block['description'] ?? null),
+                'block_count' => $this->integerValue($block['block_count'] ?? null),
+            ]),
         ];
     }
 

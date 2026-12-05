@@ -176,7 +176,7 @@ it('lists site capabilities allowed by the authenticated client scopes', functio
     $capabilityKeys = is_array($capabilities) ? array_column($capabilities, 'key') : [];
 
     expect($capabilityKeys)
-        ->toBe(['capell.sites.search', 'capell.sites.inspect']);
+        ->toBe(['capell.sites.search', 'capell.sites.inspect', 'capell.sites.structure']);
 });
 
 it('suggests scoped site capabilities from a natural language request', function (): void {
@@ -442,7 +442,7 @@ function capabilityList(array $structuredContent): array
 
     return array_values(array_map(
         static fn (array $capability): array => $capability,
-        array_filter($capabilities, static fn (mixed $capability): bool => is_array($capability)),
+        array_filter($capabilities, is_array(...)),
     ));
 }
 
@@ -476,7 +476,7 @@ function requiredSchemaFields(mixed $schema): array
 
     return array_values(array_map(
         static fn (string $field): string => $field,
-        array_filter($required, static fn (mixed $field): bool => is_string($field)),
+        array_filter($required, is_string(...)),
     ));
 }
 
@@ -590,11 +590,11 @@ it('exports a machine-readable MCP capability schema catalog', function (): void
         server: CapabilityServerEnum::Site,
         risk: CapabilityRiskEnum::High,
         actionClass: FakeCapabilityAction::class,
+        policyAbility: 'createPage',
         inputDataClass: CreateDraftPageCapabilityInputData::class,
         outputDataClass: CapabilityResultData::class,
         inputSchema: CapabilitySchemas::createDraftPageInput(),
         outputSchema: CapabilitySchemas::capabilityResultOutput(),
-        policyAbility: 'createPage',
     ));
 
     app()->instance(CapellAgentBridgeCapabilityRegistry::class, $registry);

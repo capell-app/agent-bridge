@@ -77,6 +77,14 @@
             "outputSchemaSha256": "4f544d83ac9969067ff6a26ed2b0506c3be5fa773a3306c810830575101680b8"
         },
         {
+            "key": "capell.sites.structure",
+            "scope": "capell.sites.read",
+            "risk": "read",
+            "requiresConfirmation": false,
+            "inputSchemaSha256": "f1ebefa32d8c6c3d57aee0fe4ab6cdaea34216f2f0cf8de7cb816697ff73c694",
+            "outputSchemaSha256": "4f544d83ac9969067ff6a26ed2b0506c3be5fa773a3306c810830575101680b8"
+        },
+        {
             "key": "capell.media.upload",
             "scope": "capell.media.write",
             "risk": "high",

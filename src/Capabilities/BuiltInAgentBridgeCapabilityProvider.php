@@ -16,6 +16,7 @@ use Capell\AgentBridge\Actions\Pages\OpenPageEditorCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\SearchPagesCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\UpdateDraftPageCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\InspectSiteCapabilityAction;
+use Capell\AgentBridge\Actions\Sites\InspectSiteStructureCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\OpenSiteEditorCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\SearchSitesCapabilityAction;
 use Capell\AgentBridge\Contracts\CapellAgentBridgeCapabilityProvider;
@@ -367,6 +368,27 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
                     required: ['site'],
                 ),
             ],
+        ));
+
+        $registry->register(new CapabilityData(
+            key: 'capell.sites.structure',
+            name: $this->translation('capability_sites_structure_name'),
+            description: $this->translation('capability_sites_structure_description'),
+            scope: 'capell.sites.read',
+            server: CapabilityServerEnum::Site,
+            risk: CapabilityRiskEnum::Read,
+            actionClass: InspectSiteStructureCapabilityAction::class,
+            requiredPackage: 'capell-app/core',
+            inputDataClass: SiteReferenceCapabilityInputData::class,
+            outputDataClass: CapabilityResultData::class,
+            inputSchema: CapabilitySchemas::siteReferenceInput(),
+            outputSchema: CapabilitySchemas::capabilityResultOutput(),
+            requiresConfirmation: false,
+            auditEvent: 'capell_agent-bridge.sites.structure',
+            category: 'sites',
+            intents: $this->translationList('capability_intents.sites_structure'),
+            examples: $this->translationList('capability_examples.sites_structure'),
+            discoveryPriority: 72,
         ));
 
         $registry->register(new CapabilityData(

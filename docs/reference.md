@@ -129,6 +129,7 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 - `RotateAgentBridgeTokenAction`
 - `SaveAgentBridgePromptAction`
 - `InspectSiteCapabilityAction`
+- `InspectSiteStructureCapabilityAction`
 - `OpenSiteEditorCapabilityAction`
 - `SearchSitesCapabilityAction`
 - `SuggestAgentBridgeCapabilitiesAction`

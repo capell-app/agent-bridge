@@ -20,6 +20,7 @@ use Capell\Core\Support\CapellCoreManager;
 use Capell\Tests\Support\Concerns\DeclaresMonorepoMigrationSources;
 use Capell\Tests\Support\Concerns\IsolatesTestbenchPaths;
 use Capell\Tests\Support\Concerns\RecordsInstalledPackageLifecycles;
+use Capell\Tests\Support\Concerns\ReusesInMemoryMigratedSchema;
 use Filament\Actions\ActionsServiceProvider;
 use Filament\FilamentServiceProvider;
 use Filament\Forms\FormsServiceProvider;
@@ -29,7 +30,6 @@ use Filament\Support\SupportServiceProvider;
 use Filament\Tables\TablesServiceProvider;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Laravel\Mcp\Server\McpServiceProvider as LaravelMcpServiceProvider;
 use Livewire\LivewireServiceProvider;
@@ -43,7 +43,7 @@ abstract class TestCase extends OrchestraTestCase
     use DeclaresMonorepoMigrationSources;
     use IsolatesTestbenchPaths;
     use RecordsInstalledPackageLifecycles;
-    use RefreshDatabase;
+    use ReusesInMemoryMigratedSchema;
 
     protected function setUp(): void
     {

@@ -278,6 +278,7 @@ describe('agent-bridge capell.json manifest', function (): void {
                     'capell.packages.inspect',
                     'capell.sites.search',
                     'capell.sites.inspect',
+                    'capell.sites.structure',
                     'capell.sites.open_editor',
                     'capell.media.upload',
                     'capell.admin.page_properties.read',

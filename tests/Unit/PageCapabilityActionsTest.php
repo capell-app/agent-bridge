@@ -21,6 +21,7 @@ use Capell\AgentBridge\Actions\Pages\TransitionPagePublicationCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\UpdateDraftPageCapabilityAction;
 use Capell\AgentBridge\Actions\RevertAgentBridgeAuditEntryAction;
 use Capell\AgentBridge\Actions\Sites\InspectSiteCapabilityAction;
+use Capell\AgentBridge\Actions\Sites\InspectSiteStructureCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\OpenSiteEditorCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\SearchSitesCapabilityAction;
 use Capell\AgentBridge\Capabilities\BuiltInAgentBridgeCapabilityProvider;
@@ -34,6 +35,7 @@ use Capell\AgentBridge\Exceptions\AgentBridgeRevertRefusedException;
 use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeAuditEntriesRelationManager;
 use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
+use Capell\AgentBridge\Servers\CapellLocalSiteServer;
 use Capell\AgentBridge\Support\AdminTools\AdminAgentToolCapabilities;
 use Capell\AgentBridge\Support\AgentBridgeMcpV1Policy;
 use Capell\AgentBridge\Support\AgentBridgePageRevertPoints;
@@ -50,10 +52,12 @@ use Capell\Core\EventSourcing\Enums\PageWorkflowStatus;
 use Capell\Core\EventSourcing\Serializers\PageStateSerializer;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\Models\AiProvenance;
+use Capell\Core\Models\BlockTemplate;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageWorkflowState;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\PublishSentinel;
+use Capell\Tests\Support\InMemoryMcpTransport;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Panel;
@@ -580,6 +584,65 @@ it('lists human-readable page authoring choices for an allowed site', function (
         ->and(array_column($pageTypes, 'key'))->toContain('standard-page')
         ->and(array_column($layouts, 'key'))->toContain('standard-layout')
         ->and(array_column($languages, 'code'))->toContain('en');
+});
+
+it('lets an MCP client read the themes, layouts, page types and blocks of a site', function (): void {
+    createAgentBridgePageCapabilityTables();
+    $siteId = createAgentBridgeCapabilitySite('Structure site', 1);
+    $otherSiteId = createAgentBridgeCapabilitySite('Other site', 2);
+    createAgentBridgeCapabilityBlueprint('Article page', 'article-page', 'page');
+    DB::table('themes')->insert([
+        'name' => 'Spare theme',
+        'key' => 'spare-theme',
+        'blueprint_id' => createAgentBridgeCapabilityBlueprint('Theme', 'agent-theme', 'theme'),
+        'status' => true,
+        'custom_css' => '.secret-theme-css{}',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    DB::table('themes')->where('key', 'agent-theme')->update(['status' => true]);
+    foreach ([['Site layout', 'site-layout', $siteId], ['Other site layout', 'other-site-layout', $otherSiteId]] as [$name, $key, $layoutSiteId]) {
+        DB::table('layouts')->insert([
+            'name' => $name, 'key' => $key, 'site_id' => $layoutSiteId, 'default' => false, 'status' => true,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+    BlockTemplate::query()->create([
+        'key' => 'hero-and-cta',
+        'name' => 'Hero and call to action',
+        'description' => 'A hero followed by a call to action.',
+        'blocks' => [['type' => 'hero', 'data' => ['heading' => 'Secret block heading']], ['type' => 'cta']],
+        'enabled' => true,
+    ]);
+    BlockTemplate::query()->create(['key' => 'retired', 'name' => 'Retired template', 'blocks' => [], 'enabled' => false]);
+
+    $owner = SiteAssignedUser::query()->create(['name' => 'Structure client', 'email' => 'structure-client@example.test', 'password' => 'secret']);
+    config()->set('capell-agent-bridge.local.token', CreateAgentBridgeTokenAction::run($owner, 'Structure client', ['*'])['plainTextToken']);
+    $transport = new InMemoryMcpTransport;
+    (new CapellLocalSiteServer($transport))->start();
+    $transport->request('initialize', [
+        'protocolVersion' => '2025-11-25', 'capabilities' => (object) [],
+        'clientInfo' => ['name' => 'Structure client', 'version' => '1.0.0'],
+    ]);
+
+    $listed = json_encode($transport->request('tools/call', ['name' => 'capell-site-list-capabilities', 'arguments' => (object) []]), JSON_THROW_ON_ERROR);
+    $response = $transport->request('tools/call', [
+        'name' => 'capell-site-run-capability',
+        'arguments' => ['capability' => 'capell.sites.structure', 'payload' => ['site_id' => $siteId]],
+    ]);
+    $data = agentBridgeCapabilityArray(data_get($response, 'result.structuredContent.result.data'));
+    $themes = agentBridgeCapabilityList($data['themes'] ?? null);
+    $wire = json_encode($response, JSON_THROW_ON_ERROR);
+
+    expect($listed)->toContain('capell.sites.structure')
+        ->and(data_get($response, 'result.structuredContent.ok'))->toBeTrue()
+        ->and(agentBridgeCapabilityArray($data['site'] ?? null))->toMatchArray(['id' => $siteId, 'name' => 'Structure site'])
+        ->and(array_column($themes, 'active', 'key'))->toBe(['agent-theme' => true, 'spare-theme' => false])
+        ->and(array_column(agentBridgeCapabilityList($data['layouts'] ?? null), 'key'))->toContain('site-layout')->not->toContain('other-site-layout')
+        ->and(array_column(agentBridgeCapabilityList($data['page_types'] ?? null), 'key'))->toContain('article-page')
+        ->and(agentBridgeCapabilityList($data['blocks'] ?? null))->toHaveCount(1)
+        ->and(agentBridgeCapabilityArray(agentBridgeCapabilityList($data['blocks'] ?? null)[0]))->toMatchArray(['key' => 'hero-and-cta', 'block_count' => 2])
+        ->and($wire)->not->toContain('secret-theme-css')->not->toContain('Secret block heading')->not->toContain('retired');
 });
 
 it('rejects ambiguous human page references and returns disambiguation guidance', function (): void {
@@ -1344,6 +1407,7 @@ it('keeps every MCP v1 capability inside a token site limit, so a capability wit
     $cases = [
         'capell.sites.search' => [SearchSitesCapabilityAction::class, 'execute', ['query' => 'Agent Site 1'], ['sites', 'Agent Site 1']],
         'capell.sites.inspect' => [InspectSiteCapabilityAction::class, 'execute', ['site_id' => 1], null],
+        'capell.sites.structure' => [InspectSiteStructureCapabilityAction::class, 'execute', ['site_id' => 1], null],
         'capell.pages.search' => [SearchPagesCapabilityAction::class, 'execute', ['query' => 'Agent Page 1'], ['matches', 'Agent Page 1']],
         'capell.pages.inspect' => [InspectPageCapabilityAction::class, 'execute', ['page_id' => $page->getKey()], null],
         'capell.pages.authoring_options' => [ListPageAuthoringOptionsCapabilityAction::class, 'execute', ['site_id' => 1], null],

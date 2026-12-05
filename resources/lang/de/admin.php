@@ -33,6 +33,7 @@ return [
     'result_site_editor_ready' => 'Der Website-Editor kann geöffnet werden.',
     'result_site_editor_unavailable' => 'Die Website wurde gefunden, aber in diesem Admin-Kontext ist keine Editor-URL verfügbar.',
     'result_site_inspected' => 'Die Website-Details wurden geprüft.',
+    'result_site_structure_inspected' => 'Themes, Layouts, Seitentypen und Blöcke der Website wurden aufgelistet.',
     'result_sites_found' => ':count zulässige Websites stimmten überein.',
     'result_media_upload_preview' => 'Der geprüfte Medien-Upload ist zur Bestätigung bereit.',
     'result_media_uploaded' => 'Das Medium wurde als unveröffentlichtes Website-Asset hochgeladen.',
@@ -281,6 +282,9 @@ return [
         'sites_inspect' => [
             0 => 'Die Domains, die Sprache und das Theme der Hauptwebsite anzeigen.',
         ],
+        'sites_structure' => [
+            0 => 'Die Themes, Layouts, Seitentypen und Blöcke auflisten, die ich auf der Hauptwebsite verwenden kann.',
+        ],
         'sites_open_editor' => [
             0 => 'Den Datensatz der Hauptwebsite im Capell-Admin öffnen.',
         ],
@@ -397,6 +401,13 @@ return [
             2 => 'Website-Domains',
             3 => 'Website-Theme',
         ],
+        'sites_structure' => [
+            0 => 'Themes auflisten',
+            1 => 'Layouts auflisten',
+            2 => 'Seitentypen auflisten',
+            3 => 'Blöcke auflisten',
+            4 => 'Website-Struktur',
+        ],
         'sites_open_editor' => [
             0 => 'Website-Editor öffnen',
             1 => 'Website nach Namen bearbeiten',
@@ -448,6 +459,8 @@ return [
     'capability_package_not_found' => 'Das Paket „:package“ wurde unter den von Capell erkannten Composer-Paketen nicht gefunden.',
     'capability_sites_inspect_description' => 'Prüft Sprache, Theme, Domains und Admin-Editor-URL einer zulässigen Website, ohne interne Konfiguration offenzulegen.',
     'capability_sites_inspect_name' => 'Website prüfen',
+    'capability_sites_structure_description' => 'Listet Themes, Layouts, Seitentypen und Blockvorlagen auf, die eine zulässige Website verwenden kann, und markiert das aktive Theme. Gibt nur Namen und Schlüssel zurück, niemals Theme-Code oder Blockinhalte.',
+    'capability_sites_structure_name' => 'Website-Struktur auflisten',
     'capability_sites_open_editor_description' => 'Löst eine zulässige Website anhand von Name, Domain, URL oder ID auf und gibt eine Navigationsanweisung für den Client zum Capell-Editor zurück.',
     'capability_sites_open_editor_name' => 'Website-Editor öffnen',
     'capability_sites_search_description' => 'Durchsucht nur die Websites, die der angemeldete Akteur ansehen darf, nach Website-Name, Domain oder URL.',
