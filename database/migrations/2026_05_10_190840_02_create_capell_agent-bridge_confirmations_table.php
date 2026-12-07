@@ -18,8 +18,8 @@ return new class extends Migration
         Schema::create(TableName::resolve('capell_agent_bridge_confirmations'), function (Blueprint $table): void {
             $table->id();
             $table->string('token', 64)->unique();
-            $table->foreignId('agent_bridge_token_id')->constrained(TableName::resolve('capell_agent_bridge_tokens'))->cascadeOnDelete();
-            $table->morphs('user');
+            $table->foreignId('agent_bridge_token_id')->constrained(TableName::resolve('capell_agent_bridge_tokens'), indexName: TableName::index('capell_agent_bridge_confirmations', 'agent_bridge_token_id', 'foreign'))->cascadeOnDelete();
+            $table->morphs('user', TableName::index('capell_agent_bridge_confirmations', ['user_type', 'user_id'], 'index'));
             $table->string('capability_key');
             $table->string('scope');
             $table->string('payload_hash', 64);

@@ -159,20 +159,20 @@ Only capabilities visible to the current server and token scopes take part in in
 
 ## Config Keys
 
-| Key                                                   | Use                                                                        |
-| ----------------------------------------------------- | -------------------------------------------------------------------------- |
-| `capell-agent-bridge.routes.*`                        | Route registration switches. Set a route to `null` to stop registering it. |
-| `capell-agent-bridge.confirmation_ttl_minutes`        | Lifetime of confirmation tokens for mutating capabilities.                 |
-| `capell-agent-bridge.human_approval_risks`            | Risk levels whose previews need the token owner's approval in the admin.   |
-| `capell-agent-bridge.approval_ttl_minutes`            | Lifetime of a preview that needs approval. Defaults to 60 minutes.         |
-| `capell-agent-bridge.audit_retention_days`            | Audit retention window used by the pruning command. Defaults to 90 days.   |
-| `capell-agent-bridge.agent_knowledge.published_paths` | Package documentation served whole to knowledge tools.                     |
-| `capell-agent-bridge.agent_knowledge.opt_in_paths`    | Application documentation served only when marked for agents.              |
-| `capell-agent-bridge.enable_user_resource_bridge`     | Adds token and bridge controls to the user admin resource.                 |
-| `capell-agent-bridge.routes.home`                     | Optional discovery document route. Disabled by default.                    |
-| `capell-agent-bridge.routes.knowledge`                | Optional knowledge server route. Disabled by default.                      |
-| `capell-agent-bridge.routes.site`                     | Authenticated site MCP server route. Enabled by default.                   |
-| `capell-agent-bridge.interpretation.*`                | Ranking thresholds for direct-command interpretation. See below.           |
+| Key                                                   | Use                                                                                                                           |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `capell-agent-bridge.routes.*`                        | Route registration switches. Set a route to `null` to stop registering it.                                                    |
+| `capell-agent-bridge.confirmation_ttl_minutes`        | Lifetime of a preview that needs no approval. Defaults to 10 minutes; previews that need approval use `approval_ttl_minutes`. |
+| `capell-agent-bridge.human_approval_risks`            | Risk levels whose previews need the token owner's approval in the admin.                                                      |
+| `capell-agent-bridge.approval_ttl_minutes`            | Lifetime of a preview that needs approval. Defaults to 60 minutes.                                                            |
+| `capell-agent-bridge.audit_retention_days`            | Audit retention window used by the pruning command. Defaults to 90 days.                                                      |
+| `capell-agent-bridge.agent_knowledge.published_paths` | Package documentation served whole to knowledge tools.                                                                        |
+| `capell-agent-bridge.agent_knowledge.opt_in_paths`    | Application documentation served only when marked for agents.                                                                 |
+| `capell-agent-bridge.enable_user_resource_bridge`     | Adds token and bridge controls to the user admin resource.                                                                    |
+| `capell-agent-bridge.routes.home`                     | Optional discovery document route. Disabled by default.                                                                       |
+| `capell-agent-bridge.routes.knowledge`                | Optional knowledge server route. Disabled by default.                                                                         |
+| `capell-agent-bridge.routes.site`                     | Authenticated site MCP server route. Enabled by default.                                                                      |
+| `capell-agent-bridge.interpretation.*`                | Ranking thresholds for direct-command interpretation. See below.                                                              |
 
 Interpretation thresholds are conservative by default. Changing them never changes scopes, policies, or execution authority.
 

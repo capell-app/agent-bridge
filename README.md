@@ -4,13 +4,13 @@
 
 Anyone on your team who uses Claude, Cursor or another AI assistant can let it search your pages and draft changes to them, though it cannot publish. Each person can be given a personal key that says what their assistant may do, and the assistant acts as that person.
 
-A connected assistant can create or update drafts and upload images of up to about 2 MB. Every change comes with a preview first. For drafts and uploads, you approve that exact preview from your user page in Capell admin, then the assistant confirms it within an hour by default. Saving a scratch draft in the page editor, which visitors never see, needs only the assistant's own confirmation. Agent Bridge has no AI of its own and works with an assistant you already use.
+A connected assistant can create or update drafts and upload images of up to about 2 MB. Every change comes with a preview first. For drafts and uploads, you approve that exact preview from your user page in Capell admin, then the assistant confirms it within an hour by default. Saving a scratch draft, which visitors never see, needs only the assistant's confirmation, within 10 minutes by default. Agent Bridge has no AI of its own and works with an assistant you already use.
 
 Administrators get a screen of their own where they type a request, check what it will do and confirm it. It recognises a fixed set of commands and uses no AI. Every key expires. By default a new key lasts 90 days and can't be set to last more than a year, though your developer can change both limits. Keys can be replaced or withdrawn sooner, and each one is kept in scrambled form. Administrators can read a record of every action afterwards, with secrets hidden.
 
 - **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/agent-bridge).
 - **Licence:** Published under MIT in `composer.json`.
-- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.72`, `capell-app/core ^1.0.78`, `laravel/framework ^12.61.1|^13.12.0`, `laravel/mcp ^0.6|^0.7|^0.9|^1.0`, `lorisleiva/laravel-actions ^2.8`, `spatie/laravel-data ^4.5`, `spatie/laravel-package-tools ^1.14.1`.
+- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.72`, `capell-app/core ^1.0.87`, `laravel/framework ^12.61.1|^13.12.0`, `laravel/mcp ^0.6|^0.7|^0.9|^1.0`, `lorisleiva/laravel-actions ^2.8`, `spatie/laravel-data ^4.5`, `spatie/laravel-package-tools ^1.14.1`.
 - **Install:** `composer require capell-app/agent-bridge`.
 
 ## Quick Start
@@ -30,7 +30,7 @@ Capability providers register typed operations through CapellAgentBridgeCapabili
 
 ## Limits And Pitfalls
 
-- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.72`, `capell-app/core ^1.0.78`.
+- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.72`, `capell-app/core ^1.0.87`.
 - Run migrations before opening package resources or public routes.
 - Review middleware, throttling, signatures, and public-output safety in `routes/agent-bridge.php` before exposing routes.
 - Keep the host Laravel scheduler running so package-registered schedules can execute: `capell:agent-bridge-prune-audit (daily; manifest declared)`.

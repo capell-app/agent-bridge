@@ -43,9 +43,10 @@
         ]
     },
     {
-        "claim": "Saving a scratch draft in the page editor, which visitors never see, needs only the assistant's own confirmation.",
+        "claim": "Saving a scratch draft, which visitors never see, needs only the assistant's confirmation, within 10 minutes by default.",
         "evidence": [
             "src/Support/AdminTools/AdminAgentToolCapabilities.php",
+            "src/Actions/InvokeAgentBridgeCapabilityPreviewAction.php",
             "config/capell-agent-bridge.php",
             "src/Support/AgentBridgeHumanApproval.php",
             "resources/lang/en/admin.php"

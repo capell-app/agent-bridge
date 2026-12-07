@@ -21,10 +21,10 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->json('form_state');
             $table->longText('prompt');
-            $table->morphs('user');
+            $table->morphs('user', TableName::index('capell_agent_bridge_saved_prompts', ['user_type', 'user_id'], 'index'));
             $table->timestamps();
 
-            $table->index(['user_type', 'user_id', 'name']);
+            $table->index(['user_type', 'user_id', 'name'], TableName::index('capell_agent_bridge_saved_prompts', ['user_type', 'user_id', 'name'], 'index'));
         });
     }
 

@@ -17,9 +17,9 @@ return new class extends Migration
 
         Schema::create(TableName::resolve('capell_agent_bridge_audit_entries'), function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('agent_bridge_token_id')->nullable()->constrained(TableName::resolve('capell_agent_bridge_tokens'))->nullOnDelete();
+            $table->foreignId('agent_bridge_token_id')->nullable()->constrained(TableName::resolve('capell_agent_bridge_tokens'), indexName: TableName::index('capell_agent_bridge_audit_entries', 'agent_bridge_token_id', 'foreign'))->nullOnDelete();
             // Nullable: tokenless public-read capabilities are audited without an authenticated user.
-            $table->nullableMorphs('user');
+            $table->nullableMorphs('user', TableName::index('capell_agent_bridge_audit_entries', ['user_type', 'user_id'], 'index'));
             $table->string('event');
             $table->string('capability_key')->nullable();
             $table->string('scope')->nullable();

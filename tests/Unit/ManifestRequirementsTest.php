@@ -185,6 +185,7 @@ describe('agent-bridge capell.json manifest', function (): void {
         expect($contributions)
             ->toContain([
                 'type' => 'admin-page',
+                'label' => 'Capell Agent Bridge Prompt Builder',
                 'class' => AgentBridgeAdminPageContribution::class,
                 'pageClass' => CapellAgentBridgePromptBuilderPage::class,
                 'labelKey' => 'capell-agent-bridge::admin.prompt_builder_title',
@@ -247,6 +248,7 @@ describe('agent-bridge capell.json manifest', function (): void {
                     '2026_11_13_000001_add_human_approval_to_agent_bridge_confirmations_table',
                     '2026_11_13_000002_add_limits_to_agent_bridge_tokens_table',
                     '2026_11_13_000003_add_revert_points_to_agent_bridge_audit_entries_table',
+                    '2026_12_06_000001_shorten_prefixed_agent_bridge_index_names',
                 ],
             ])
             ->toContain([

@@ -7,6 +7,7 @@
         "sha256": [
             "52fb84a59cc955f1bb8b7676e5b5a5d7b18cf244ea0947cb48ce563fa7bb6465",
             "5c71ae59203972cad5db244f8c487faeb0ac805af3d63984bea9b57547be76a6",
+            "69d42d87743dd0957d14262aafc449f585630c49e75a9b957662b8e00ed66759",
             "7c749c394ee757ccb61c4837b5110da570fabfb5400834ba05df063a7e2152d6",
             "9d3df3162b37c1cf9ed86caa21d349bce3a7c307bfed7f40a013cf7ee5043aac",
             "db70bfa6c9a089daf4827f92dd7fc493d524cd059bbbd19a991e3950cbdcae0b"
@@ -21,7 +22,8 @@
             "048e4c1a527dcfb915790bd0fbfc24b56c92009e5b21b7b158621ad7cc062544",
             "51cf60825ea7782b4c3acad13c9ba4589b599535869d05abedb105757e171983",
             "6331ed6e7d624ca43a51135b7adfd08faa7779a563f2c815d58b8f09bd80c39e",
-            "88021c55d48a0ea05397f765d7820ecca61d92bd74427a04db4f08f466dbe7b4"
+            "88021c55d48a0ea05397f765d7820ecca61d92bd74427a04db4f08f466dbe7b4",
+            "939cd168992fe9907b52925c37385ab57fa3c809dd7fb15b65224ec7c5db07ba"
         ]
     },
     "create_capell_agent-bridge_saved_prompts_table": {
@@ -31,7 +33,8 @@
         "sha256": [
             "122d9f21422c281f3b40734f6d7b071cdb4b17e4a1d427a8dffff0f726a6dfb2",
             "206fd9d4814fcb280da66b02b6e777307f73388811e8388d94968655d99bdebc",
-            "81cf91521a061bb5daed54aa6ddf9eec76da8c5d9cda7994c3fe2be621a2febd"
+            "81cf91521a061bb5daed54aa6ddf9eec76da8c5d9cda7994c3fe2be621a2febd",
+            "b19cfc26357a26e63b9ef3f0a8f200471c3ff54d08c8da0afe82c9c1e0f3f13f"
         ]
     },
     "create_capell_agent-bridge_tokens_table": {
