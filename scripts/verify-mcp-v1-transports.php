@@ -182,11 +182,26 @@ function assertCapabilities(array $fixture, array $response, string $transport):
     $expected = arrayObjectList($fixture['capabilities'] ?? null, 'Fixture capabilities');
     $capabilities = arrayObjectList(nestedValue($response, ['result', 'structuredContent', 'capabilities']), 'MCP capabilities');
     $actual = array_map(
-        static fn (array $capability): array => capabilityContract($capability),
+        capabilityContract(...),
         $capabilities,
     );
+    $frozenKeys = array_column($expected, 'key');
+    $frozen = array_values(array_filter($actual, static fn (array $contract): bool => in_array($contract['key'], $frozenKeys, true)));
+    $contributed = array_values(array_filter($actual, static fn (array $contract): bool => ! in_array($contract['key'], $frozenKeys, true)));
 
-    assertSame($expected, $actual, "{$transport} capability contract");
+    assertSame($expected, $frozen, "{$transport} capability contract");
+
+    // Packages may add reads only; anything else in the catalogue breaks the contract.
+    foreach ($contributed as $contract) {
+        $key = is_string($contract['key']) ? $contract['key'] : '';
+        assertSame('read', $contract['risk'], "{$transport} contributed capability {$key} risk");
+        assertSame(false, $contract['requiresConfirmation'], "{$transport} contributed capability {$key} confirmation");
+        assertSame(
+            1,
+            preg_match('/^capell\.[a-z0-9_-]+\.read$/', is_string($contract['scope']) ? $contract['scope'] : ''),
+            "{$transport} contributed capability {$key} scope",
+        );
+    }
 }
 
 /**

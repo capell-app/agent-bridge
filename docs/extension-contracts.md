@@ -76,6 +76,63 @@ function registerCapellAgentBridgeCapabilityProviderAdapter(\Capell\AgentBridge\
 }
 ```
 
+## Contract `Capell\AgentBridge\Contracts\McpV1OutputProjector`
+
+<!-- example: contract Capell\AgentBridge\Contracts\McpV1OutputProjector -->
+
+```php
+<?php
+declare(strict_types=1);
+
+namespace App\CapellExamples\AgentBridge;
+
+final class McpV1OutputProjectorAdapter implements \Capell\AgentBridge\Contracts\McpV1OutputProjector
+{
+    public function __construct(private readonly \Capell\AgentBridge\Contracts\McpV1OutputProjector $backend) {}
+
+    #[\Override]
+    public function project(array $data): array
+    {
+        return $this->backend->project($data);
+    }
+}
+
+function registerMcpV1OutputProjectorAdapter(\Capell\AgentBridge\Contracts\McpV1OutputProjector $backend): void
+{
+    app()->bind(McpV1OutputProjectorAdapter::class, static fn (): McpV1OutputProjectorAdapter => new McpV1OutputProjectorAdapter($backend));
+    app()->bind(\Capell\AgentBridge\Contracts\McpV1OutputProjector::class, McpV1OutputProjectorAdapter::class);
+}
+```
+
+## Contract `Capell\AgentBridge\Contracts\McpV1ReadCapabilityContributor`
+
+<!-- example: contract Capell\AgentBridge\Contracts\McpV1ReadCapabilityContributor -->
+
+```php
+<?php
+declare(strict_types=1);
+
+namespace App\CapellExamples\AgentBridge;
+
+final class McpV1ReadCapabilityContributorAdapter implements \Capell\AgentBridge\Contracts\McpV1ReadCapabilityContributor
+{
+    public function __construct(private readonly \Capell\AgentBridge\Contracts\McpV1ReadCapabilityContributor $backend) {}
+
+    #[\Override]
+    public function definition(): \Capell\AgentBridge\Data\McpV1ReadDefinitionData
+    {
+        return $this->backend->definition();
+    }
+}
+
+function registerMcpV1ReadCapabilityContributorAdapter(\Capell\AgentBridge\Contracts\McpV1ReadCapabilityContributor $backend): void
+{
+    app()->bind(McpV1ReadCapabilityContributorAdapter::class, static fn (): McpV1ReadCapabilityContributorAdapter => new McpV1ReadCapabilityContributorAdapter($backend));
+    app()->bind(\Capell\AgentBridge\Contracts\McpV1ReadCapabilityContributor::class, McpV1ReadCapabilityContributorAdapter::class);
+    app()->tag([McpV1ReadCapabilityContributorAdapter::class], \Capell\AgentBridge\Contracts\McpV1ReadCapabilityContributor::class);
+}
+```
+
 ## Contract `Capell\AgentBridge\Contracts\ResolvesCapabilityPolicySite`
 
 <!-- example: contract Capell\AgentBridge\Contracts\ResolvesCapabilityPolicySite -->

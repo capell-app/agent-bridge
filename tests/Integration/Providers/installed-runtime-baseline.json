@@ -5,9 +5,9 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "24e72e2a2827fc412a635b823f2387c9e01b70df",
+                "commit": "56c595d02934f8004d225ace8f2dacfe3ee499fb",
                 "providers": {
-                    "Providers/AgentBridgeServiceProvider.php": "a968fd497bd11d742c99ed0f06c65a78b9a54c7c916d80c55d18fa4432f6e5d5",
+                    "Providers/AgentBridgeServiceProvider.php": "4a77edda172bef70db31716ca7e4fc26e0d1157f02d99dbecbd8be1b9e8402fb",
                     "Providers/MigrationMetadataServiceProvider.php": "cb8b48ff8d8633c2882108fb68fa2dfde3de69421f0c84bed0cd4f4fbf3e0f38"
                 },
                 "configure": null
@@ -45,6 +45,14 @@
                         ],
                         "shared": true
                     },
+                    "Capell\\AgentBridge\\Support\\AgentBridgeMcpV1ReadCapabilities": {
+                        "concrete": [
+                            "<package>/src/Providers/AgentBridgeServiceProvider.php",
+                            "Capell\\AgentBridge\\Providers\\AgentBridgeServiceProvider():Capell\\AgentBridge\\Support\\AgentBridgeMcpV1ReadCapabilities bound=Capell\\AgentBridge\\Providers\\AgentBridgeServiceProvider source=9db3112a8cbcb954eb6cbb665897a4a6",
+                            []
+                        ],
+                        "shared": true
+                    },
                     "Capell\\AgentBridge\\Support\\CapellAgentBridgeCapabilityRegistry": {
                         "concrete": [
                             "<package>/src/Providers/AgentBridgeServiceProvider.php",
@@ -67,7 +75,6 @@
                         "audit_hash_secret": "<secret>",
                         "audit_retention_days": 90,
                         "confirmation_ttl_minutes": 10,
-                        "enable_user_resource_bridge": true,
                         "human_approval_risks": ["high", "destructive"],
                         "inspect_app_runtime": false,
                         "interpretation.minimum_evidence_score": 12,
@@ -105,7 +112,6 @@
                     "capell-agent-bridge.audit_hash_secret",
                     "capell-agent-bridge.audit_retention_days",
                     "capell-agent-bridge.confirmation_ttl_minutes",
-                    "capell-agent-bridge.enable_user_resource_bridge",
                     "capell-agent-bridge.human_approval_risks",
                     "capell-agent-bridge.human_approval_risks.0",
                     "capell-agent-bridge.human_approval_risks.1",
@@ -135,9 +141,6 @@
                     "app.providers": [
                         "Capell\\AgentBridge\\Providers\\AgentBridgeServiceProvider",
                         "Capell\\AgentBridge\\Providers\\MigrationMetadataServiceProvider"
-                    ],
-                    "settings.settings": [
-                        "Capell\\AgentBridge\\Settings\\AgentBridgeSettings"
                     ]
                 },
                 "gates": {
@@ -220,14 +223,6 @@
                     ],
                     [
                         "admin-page",
-                        "extension-management-surface:capell-app/agent-bridge:settings:agent_bridge",
-                        "Capell\\Admin\\Data\\Extensions\\ExtensionManagementSurfaceData",
-                        "Capell\\Admin\\Support\\CapellAdminManager",
-                        "admin",
-                        "context"
-                    ],
-                    [
-                        "admin-page",
                         "bridge:capell-app/agent-bridge:Capell\\AgentBridge\\Bridges\\AgentBridgeAdminBridge",
                         "Capell\\AgentBridge\\Bridges\\AgentBridgeAdminBridge",
                         "Capell\\Admin\\Support\\Bridges\\AdminBridgeRegistrar",
@@ -261,11 +256,6 @@
                 ],
                 "receipts": {
                     "admin-page": [
-                        [
-                            "admin-page",
-                            "extension-management-surface:capell-app/agent-bridge:settings:agent_bridge",
-                            "Capell\\Admin\\Data\\Extensions\\ExtensionManagementSurfaceData"
-                        ],
                         [
                             "admin-page",
                             "bridge:capell-app/agent-bridge:Capell\\AgentBridge\\Bridges\\AgentBridgeAdminBridge",
@@ -315,23 +305,6 @@
                             "model:Capell\\AgentBridge\\Models\\CapellAgentBridgeSavedPrompt",
                             "Capell\\AgentBridge\\Models\\CapellAgentBridgeSavedPrompt"
                         ]
-                    ],
-                    "setting": [
-                        [
-                            "setting",
-                            "settings-class:agent_bridge",
-                            "Capell\\AgentBridge\\Settings\\AgentBridgeSettings"
-                        ],
-                        [
-                            "setting",
-                            "settings-schema:agent_bridge:AgentBridgeSettingsSchema",
-                            "Capell\\AgentBridge\\Filament\\Settings\\AgentBridgeSettingsSchema"
-                        ],
-                        [
-                            "setting",
-                            "settings-metadata:agent_bridge",
-                            "Capell\\Core\\Support\\Settings\\SettingsGroupMetadata"
-                        ]
                     ]
                 },
                 "registries": {
@@ -366,22 +339,6 @@
                         },
                         "suppressedExtensionPageNavigation": {
                             "Capell\\AgentBridge\\Filament\\Pages\\CapellAgentBridgePromptBuilderPage": true
-                        }
-                    },
-                    "Capell\\Admin\\Support\\Extensions\\ExtensionManagementSurfaceRegistry": {
-                        "surfaces": {
-                            "capell-app/agent-bridge": [
-                                [
-                                    "Capell\\Admin\\Data\\Extensions\\ExtensionManagementSurfaceData",
-                                    {
-                                        "icon": "o-sparkles",
-                                        "label": "capell-agent-bridge::admin.settings_title",
-                                        "packageName": "capell-app/agent-bridge",
-                                        "settingsGroup": "agent_bridge",
-                                        "type": "settings"
-                                    }
-                                ]
-                            ]
                         }
                     },
                     "Capell\\Admin\\Support\\Extensions\\ExtensionPageRegistry": {
@@ -2342,29 +2299,6 @@
                                 }
                             ]
                         }
-                    },
-                    "Capell\\Core\\Support\\Settings\\SettingsSchemaRegistry": {
-                        "metadata": {
-                            "agent_bridge": [
-                                "Capell\\Core\\Support\\Settings\\SettingsGroupMetadata",
-                                {
-                                    "group": "agent_bridge",
-                                    "icon": "o-sparkles",
-                                    "label": "capell-agent-bridge::admin.settings_title",
-                                    "navigationGroup": "settings",
-                                    "navigationSort": 94,
-                                    "packageName": "capell-app/agent-bridge"
-                                }
-                            ]
-                        },
-                        "schemas": {
-                            "agent_bridge": {
-                                "AgentBridgeSettingsSchema": "Capell\\AgentBridge\\Filament\\Settings\\AgentBridgeSettingsSchema"
-                            }
-                        },
-                        "settingsClasses": {
-                            "agent_bridge": "Capell\\AgentBridge\\Settings\\AgentBridgeSettings"
-                        }
                     }
                 },
                 "routes": [
@@ -2372,7 +2306,7 @@
                         null,
                         "agent-bridge/capell",
                         ["GET", "HEAD"],
-                        [],
+                        ["Laravel\\Mcp\\Server\\Middleware\\ValidateOrigin"],
                         "Closure",
                         {
                             "as": null,
@@ -2385,7 +2319,7 @@
                         null,
                         "agent-bridge/capell",
                         ["DELETE"],
-                        [],
+                        ["Laravel\\Mcp\\Server\\Middleware\\ValidateOrigin"],
                         "Closure",
                         {
                             "as": null,
@@ -2399,6 +2333,7 @@
                         "agent-bridge/capell",
                         ["POST"],
                         [
+                            "Laravel\\Mcp\\Server\\Middleware\\ValidateOrigin",
                             "Laravel\\Mcp\\Server\\Middleware\\ReorderJsonAccept",
                             "Laravel\\Mcp\\Server\\Middleware\\ValidateMcpHeaders",
                             "Laravel\\Mcp\\Server\\Middleware\\AddWwwAuthenticateHeader",
@@ -2416,6 +2351,9 @@
                     ]
                 ],
                 "tagged-consumers": {
+                    "capell-admin:header-menu-items": [
+                        "Capell\\AgentBridge\\Filament\\Header\\AskCapellAiHeaderMenuItem"
+                    ],
                     "capell.admin.user_resource_bridges": [
                         "Capell\\AgentBridge\\Extenders\\AgentBridgeUserSchemaExtender"
                     ],
@@ -2427,6 +2365,9 @@
                     ]
                 },
                 "tags": {
+                    "capell-admin:header-menu-items": [
+                        "Capell\\AgentBridge\\Filament\\Header\\AskCapellAiHeaderMenuItem"
+                    ],
                     "capell.admin.user_resource_bridges": [
                         "Capell\\AgentBridge\\Extenders\\AgentBridgeUserSchemaExtender"
                     ],
@@ -2451,7 +2392,6 @@
                         "audit_hash_secret": "<secret>",
                         "audit_retention_days": 90,
                         "confirmation_ttl_minutes": 10,
-                        "enable_user_resource_bridge": true,
                         "human_approval_risks": ["high", "destructive"],
                         "inspect_app_runtime": false,
                         "interpretation.minimum_evidence_score": 12,
@@ -2489,7 +2429,6 @@
                     "capell-agent-bridge.audit_hash_secret",
                     "capell-agent-bridge.audit_retention_days",
                     "capell-agent-bridge.confirmation_ttl_minutes",
-                    "capell-agent-bridge.enable_user_resource_bridge",
                     "capell-agent-bridge.human_approval_risks",
                     "capell-agent-bridge.human_approval_risks.0",
                     "capell-agent-bridge.human_approval_risks.1",

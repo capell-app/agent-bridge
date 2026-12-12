@@ -16,12 +16,10 @@ use Capell\AgentBridge\Filament\Pages\CapellAgentBridgePromptBuilderPage;
 use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeAuditEntriesRelationManager;
 use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeConfirmationsRelationManager;
 use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeTokensRelationManager;
-use Capell\AgentBridge\Filament\Settings\AgentBridgeSettingsSchema;
 use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
 use Capell\AgentBridge\Models\CapellAgentBridgeConfirmation;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
 use Capell\AgentBridge\Providers\AgentBridgeServiceProvider;
-use Capell\AgentBridge\Settings\AgentBridgeSettings;
 use Capell\AgentBridge\Tests\Fixtures\LegacyAgentBridgeAdminHost;
 use Capell\AgentBridge\Tests\Fixtures\User;
 use Capell\Core\Actions\RuntimeRefresh\RefreshInstalledPackageRuntimeAction;
@@ -30,17 +28,14 @@ use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Capell\Tests\Support\InstalledRuntimeParity;
 use Capell\Tests\Support\InstalledRuntimeState;
 use Capell\Tests\Support\InstalledRuntimeTestCase;
-use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Schemas\Components\Component;
-use Filament\Schemas\Components\Icon;
-use Filament\Schemas\Concerns\InteractsWithSchemas;
-use Filament\Schemas\Contracts\HasSchemas;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Schema;
-use Livewire\Component as LivewireComponent;
 use Spatie\LaravelSettings\Migrations\SettingsMigrator;
 
 function createAgentBridgeUser(string $email): User
@@ -52,12 +47,6 @@ function createAgentBridgeUser(string $email): User
     ]);
 }
 
-function seedAgentBridgeSettings(): void
-{
-    $settingsMigration = require dirname(__DIR__, 2) . '/database/settings/2026_05_10_190841_01_add_agent_bridge_settings.php';
-    $settingsMigration->up();
-}
-
 function resetAgentBridgeAdminBridgeState(): void
 {
     app()->forgetInstance(CapellAdminManager::class);
@@ -65,24 +54,6 @@ function resetAgentBridgeAdminBridgeState(): void
     app()->singleton(ExtensionPageRegistry::class, fn (): ExtensionPageRegistry => new ExtensionPageRegistry);
     CapellAdmin::clearResolvedInstance(CapellAdminManager::class);
     CapellAdmin::clearAdminSurfaceContributions();
-}
-
-function updateSetting(string $settingKey, mixed $value): void
-{
-    /** @var SettingsMigrator $settingsMigrator */
-    $settingsMigrator = resolve(SettingsMigrator::class);
-
-    if ($settingsMigrator->exists($settingKey)) {
-        $settingsMigrator->update($settingKey, fn (): mixed => $value);
-
-        app()->forgetInstance(AgentBridgeSettings::class);
-
-        return;
-    }
-
-    $settingsMigrator->add($settingKey, $value);
-
-    app()->forgetInstance(AgentBridgeSettings::class);
 }
 
 function createAgentBridgeTokenFor(Model $user, string $name, string $plainTextToken, ?DateTimeInterface $expiresAt = null): CapellAgentBridgeToken
@@ -100,77 +71,29 @@ function createAgentBridgeTokenFor(Model $user, string $name, string $plainTextT
     return $token;
 }
 
-it('hydrates agent bridge settings and registers the settings schema', function (): void {
-    seedAgentBridgeSettings();
+it('supports every user context even when an old install stored the bridge as off', function (): void {
+    resolve(SettingsMigrator::class)->add('agent_bridge.enable_user_resource_bridge', false);
 
-    expect(resolve(AgentBridgeSettings::class)->enable_user_resource_bridge)->toBeTrue();
+    expect((new AgentBridgeUserSchemaExtender)->supports(UserSchemaContextData::forCreate()))->toBeTrue();
+});
 
-    /** @var SettingsSchemaRegistry $registry */
-    $registry = resolve(SettingsSchemaRegistry::class);
-
-    expect($registry->getSettingsClass('agent_bridge'))->toBe(AgentBridgeSettings::class)
-        ->and($registry->getSchemas('agent_bridge'))->toContain(AgentBridgeSettingsSchema::class)
-        ->and($registry->getMetadata('agent_bridge')?->getLabel())->toBe('Agent Bridge');
-
+it('no longer ships an agent bridge settings group', function (): void {
     $surfaces = resolve(ExtensionManagementSurfaceRegistry::class)
         ->surfacesForPackage(AgentBridgeServiceProvider::$packageName);
 
-    expect($surfaces[0]->settingsGroup ?? null)->toBe('agent_bridge');
+    expect(resolve(SettingsSchemaRegistry::class)->getSettingsClass('agent_bridge'))->toBeNull()
+        ->and(collect($surfaces)->pluck('settingsGroup')->filter()->all())->toBe([]);
 });
 
-it('exposes a translated settings toggle', function (): void {
-    $livewire = new class extends LivewireComponent implements HasSchemas
-    {
-        use InteractsWithSchemas;
-    };
-    $schema = Filament\Schemas\Schema::make($livewire);
-    /** @var list<Component> $settingsComponents */
-    $settingsComponents = AgentBridgeSettingsSchema::make($schema);
-    $schema->components($settingsComponents);
-    $components = $schema->getComponents();
-    $helperText = 'Controls whether Agent Bridge activity details and related records are added to supported user edit pages.';
-    $translationKey = 'capell-agent-bridge::admin.enable_user_resource_bridge_helper';
-
-    /** @var Toggle $toggle */
-    $toggle = $components[0] ?? null;
-    throw_unless($toggle instanceof Toggle, RuntimeException::class, 'Expected the Agent Bridge setting to be a toggle.');
-    $afterLabelSchema = $toggle->getChildSchema(Toggle::AFTER_LABEL_SCHEMA_KEY);
-    $helperIcon = $afterLabelSchema?->getComponents()[0] ?? null;
-    throw_unless($helperIcon instanceof Icon, RuntimeException::class, 'Expected the Agent Bridge setting to have a helper icon.');
-
-    expect($components)->toHaveCount(1)
-        ->and($toggle->getName())->toBe('enable_user_resource_bridge')
-        ->and(__($translationKey))->toBe($helperText)
-        ->and($helperIcon->getTooltip())->toBe($helperText);
-});
-
-it('runs the agent bridge settings migration idempotently', function (): void {
-    seedAgentBridgeSettings();
-    seedAgentBridgeSettings();
-
-    /** @var SettingsMigrator $settingsMigrator */
+it('deletes the stored user bridge setting', function (): void {
     $settingsMigrator = resolve(SettingsMigrator::class);
+    $settingsMigrator->add('agent_bridge.enable_user_resource_bridge', false);
 
-    expect($settingsMigrator->exists('agent_bridge.enable_user_resource_bridge'))->toBeTrue()
-        ->and(Schema::hasTable('settings'))->toBeTrue();
-});
+    $migration = require dirname(__DIR__, 2) . '/database/settings/2026_12_10_000001_delete_agent_bridge_single_value_settings.php';
+    $migration->up();
+    $migration->up();
 
-it('gates the bridge behind its package setting', function (): void {
-    seedAgentBridgeSettings();
-
-    $extender = new AgentBridgeUserSchemaExtender;
-    $context = UserSchemaContextData::forCreate();
-
-    expect($extender->supports($context))->toBeTrue();
-
-    updateSetting('agent_bridge.enable_user_resource_bridge', false);
-
-    $packageSettings = new AgentBridgeSettings;
-    $packageSettings->enable_user_resource_bridge = false;
-
-    app()->instance(AgentBridgeSettings::class, $packageSettings);
-
-    expect($extender->supports($context))->toBeFalse();
+    expect($settingsMigrator->exists('agent_bridge.enable_user_resource_bridge'))->toBeFalse();
 });
 
 it('tags the user resource bridge when the admin bridge host exists', function (): void {
@@ -361,7 +284,7 @@ it('extends user sidebar components and relation managers for persisted users', 
     $extender = new AgentBridgeUserSchemaExtender;
     $context = UserSchemaContextData::forEdit($user, [], 'default');
 
-    expect($extender->extendSidebarComponents(resolve(Filament\Schemas\Schema::class), $context))->toHaveCount(1)
+    expect($extender->extendSidebarComponents(resolve(Schema::class), $context))->toHaveCount(1)
         ->and($extender->extendRelationManagers($user, [], $context))->toContain(
             AgentBridgeTokensRelationManager::class,
             AgentBridgeConfirmationsRelationManager::class,
@@ -376,9 +299,33 @@ it('extends user sidebar components and relation managers for persisted users', 
         ]);
 });
 
+it('shows each agent activity figure under its own label on the user edit page', function (): void {
+    $user = createAgentBridgeUser('labelled@example.test');
+    createAgentBridgeTokenFor($user, 'Active token', 'active-token', now()->addDay());
+
+    $components = (new AgentBridgeUserSchemaExtender)->extendSidebarComponents(
+        resolve(Schema::class),
+        UserSchemaContextData::forEdit($user, [], 'default'),
+    );
+    $section = $components[0] ?? null;
+    throw_unless($section instanceof Section, RuntimeException::class, 'Expected the agent activity section.');
+    $entries = $section->getDefaultChildComponents();
+    throw_unless(is_array($entries), RuntimeException::class, 'Expected the agent activity entries as a list.');
+    $labels = [];
+
+    foreach ($entries as $entry) {
+        throw_unless($entry instanceof TextEntry, RuntimeException::class, 'Expected each agent activity figure to be a text entry.');
+        $label = $entry->getLabel();
+        $labels[] = $label instanceof Htmlable ? $label->toHtml() : (string) $label;
+    }
+
+    expect($labels)
+        ->toBe(['Tokens', 'Confirmations', 'Applied', 'Audit entries', 'Active', 'Expired', 'Last used', 'Next expiry']);
+});
+
 it('does not extend sidebar components without a persisted user record', function (): void {
     $extender = new AgentBridgeUserSchemaExtender;
 
-    expect($extender->extendSidebarComponents(resolve(Filament\Schemas\Schema::class), UserSchemaContextData::forCreate()))
+    expect($extender->extendSidebarComponents(resolve(Schema::class), UserSchemaContextData::forCreate()))
         ->toBe([]);
 });

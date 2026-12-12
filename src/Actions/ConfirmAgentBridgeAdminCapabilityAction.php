@@ -25,7 +25,9 @@ final class ConfirmAgentBridgeAdminCapabilityAction
         $capability = resolve(AgentBridgeAdminCapabilityResolver::class)->resolve($record['capability_key'], $user, $record['payload']);
 
         $action = resolve($capability->actionClass);
-        $invocation = new CapabilityInvocationData($capability, $record['payload'], user: $user);
+        $invocation = new CapabilityInvocationData($capability, $record['payload'], user: $user, meta: [
+            CapabilityInvocationData::CONFIRMED_PREVIEW_META => $record['preview'],
+        ]);
         $currentPreview = $action->preview($invocation);
 
         if (! $currentPreview->ok) {

@@ -8,6 +8,7 @@ use Capell\AgentBridge\Contracts\CapellAgentBridgeCapabilityAction;
 use Capell\AgentBridge\Data\Capabilities\PageReferenceCapabilityInputData;
 use Capell\AgentBridge\Data\CapabilityInvocationData;
 use Capell\AgentBridge\Data\CapabilityResultData;
+use Capell\AgentBridge\Support\AgentBridgeContentLock;
 use Capell\AgentBridge\Support\AgentBridgePolicyAuthorizer;
 use Capell\AgentBridge\Support\AgentBridgeRecordResolver;
 use Capell\AgentBridge\Support\AgentBridgeValue;
@@ -20,6 +21,7 @@ final class DisablePageCapabilityAction implements CapellAgentBridgeCapabilityAc
     {
         $payload = $this->validatedPayload($invocation->payload);
         $page = $this->page($invocation, $payload);
+        resolve(AgentBridgeContentLock::class)->assertUnlocked($page, $invocation->user);
 
         return new CapabilityResultData(
             ok: true,
@@ -36,7 +38,7 @@ final class DisablePageCapabilityAction implements CapellAgentBridgeCapabilityAc
     {
         $payload = $this->validatedPayload($invocation->payload);
         $page = $this->page($invocation, $payload);
-        $page->forceFill(['visible_until' => now()])->save();
+        resolve(AgentBridgeContentLock::class)->hold($page, $invocation->user, fn (): bool => $page->forceFill(['visible_until' => now()])->save());
         $visibleUntil = $page->getAttribute('visible_until');
 
         return new CapabilityResultData(

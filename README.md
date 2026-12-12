@@ -10,7 +10,7 @@ Administrators get a screen of their own where they type a request, check what i
 
 - **Price and availability:** Check current availability and price on the [Capell Marketplace listing](https://capell.app/marketplace/extensions/agent-bridge).
 - **Licence:** Published under MIT in `composer.json`.
-- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.72`, `capell-app/core ^1.0.87`, `laravel/framework ^12.61.1|^13.12.0`, `laravel/mcp ^0.6|^0.7|^0.9|^1.0`, `lorisleiva/laravel-actions ^2.8`, `spatie/laravel-data ^4.5`, `spatie/laravel-package-tools ^1.14.1`.
+- **Requires:** `PHP ^8.4`, `capell-app/admin ^1.0.92`, `capell-app/core ^1.0.92`, `laravel/framework ^12.61.1|^13.12.0`, `laravel/mcp ^0.6|^0.7|^0.9|^1.0`, `lorisleiva/laravel-actions ^2.8`, `spatie/laravel-data ^4.5`, `spatie/laravel-package-tools ^1.14.1`.
 - **Install:** `composer require capell-app/agent-bridge`.
 
 ## Quick Start
@@ -25,12 +25,11 @@ Capability providers register typed operations through CapellAgentBridgeCapabili
 ## Configure
 
 - **Configuration files:** `config/capell-agent-bridge.php`.
-- **Admin settings:** `Capell\AgentBridge\Settings\AgentBridgeSettings`.
 - **Commands:** `php artisan capell:agent-bridge-prune-audit`, `php artisan capell:agent:connect`.
 
 ## Limits And Pitfalls
 
-- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.72`, `capell-app/core ^1.0.87`.
+- Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.92`, `capell-app/core ^1.0.92`.
 - Run migrations before opening package resources or public routes.
 - Review middleware, throttling, signatures, and public-output safety in `routes/agent-bridge.php` before exposing routes.
 - Keep the host Laravel scheduler running so package-registered schedules can execute: `capell:agent-bridge-prune-audit (daily; manifest declared)`.
@@ -46,7 +45,6 @@ Capability providers register typed operations through CapellAgentBridgeCapabili
 - Token management or setup surface (admin).
 - Pending capability confirmations (admin).
 - Audit entry review (admin).
-- Agent Bridge user resource settings (admin).
 
 ## Install Impact
 
@@ -57,7 +55,7 @@ Capability providers register typed operations through CapellAgentBridgeCapabili
 - Public routes: loads `routes/agent-bridge.php`; registers `AgentBridgeRoutesContribution`.
 - Database changes: package migrations are declared.
 - Config: `config/capell-agent-bridge.php`.
-- Settings: `Capell\AgentBridge\Settings\AgentBridgeSettings`.
+- Settings: settings classes or settings migrations exist; verify the install flow registers them.
 - Queues or schedules: scheduled commands `capell:agent-bridge-prune-audit (daily; manifest declared)`.
 - Cache tags: none declared.
 - Commands: `capell:agent-bridge-prune-audit`, `capell:agent:connect`.

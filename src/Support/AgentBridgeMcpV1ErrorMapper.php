@@ -7,6 +7,7 @@ namespace Capell\AgentBridge\Support;
 use Capell\AgentBridge\Exceptions\AgentBridgeConfirmationAwaitingApprovalException;
 use Capell\AgentBridge\Exceptions\AgentBridgeMcpV1ConfirmationException;
 use Capell\AgentBridge\Exceptions\AgentBridgeMcpV1ConflictException;
+use Capell\AgentBridge\Exceptions\AgentBridgeMcpV1ContentLockedException;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Log;
@@ -22,6 +23,7 @@ final class AgentBridgeMcpV1ErrorMapper
         [$code, $messageKey] = match (true) {
             $exception instanceof AgentBridgeConfirmationAwaitingApprovalException => ['approval_required', 'approval_required'],
             $exception instanceof AgentBridgeMcpV1ConfirmationException => ['confirmation_invalid', 'confirmation_invalid'],
+            $exception instanceof AgentBridgeMcpV1ContentLockedException => ['conflict', 'content_locked'],
             $exception instanceof AgentBridgeMcpV1ConflictException => ['conflict', 'conflict'],
             $exception instanceof AuthorizationException => ['forbidden', 'forbidden'],
             $exception instanceof ModelNotFoundException => ['not_found', 'not_found'],

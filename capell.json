@@ -67,13 +67,6 @@
             "defaultEnabledRoutes": ["agent-bridge/capell"]
         },
         {
-            "type": "setting",
-            "class": "Capell\\AgentBridge\\Manifest\\AgentBridgeSettingsContribution",
-            "settingsClass": "Capell\\AgentBridge\\Settings\\AgentBridgeSettings",
-            "settingsGroup": "agent_bridge",
-            "settingsSchema": "Capell\\AgentBridge\\Filament\\Settings\\AgentBridgeSettingsSchema"
-        },
-        {
             "type": "migration",
             "class": "Capell\\AgentBridge\\Manifest\\AgentBridgeMigrationsContribution",
             "tables": [
@@ -174,7 +167,7 @@
         "pruneAudit": "capell:agent-bridge-prune-audit",
         "connect": "capell:agent:connect"
     },
-    "settings": ["Capell\\AgentBridge\\Settings\\AgentBridgeSettings"],
+    "settings": [],
     "permissions": ["agent-bridge.manage-tokens", "agent-bridge.view-audit"],
     "capabilities": ["agent-bridge", "agent-bridge-admin"],
     "security": {

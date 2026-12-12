@@ -10,6 +10,12 @@ use Spatie\LaravelData\Data;
 final class CapabilityInvocationData extends Data
 {
     /**
+     * The meta key holding the preview a person confirmed, so a capability can refuse
+     * when the record has changed since they saw it.
+     */
+    public const string CONFIRMED_PREVIEW_META = 'confirmed_preview';
+
+    /**
      * @param  array<string, mixed>  $payload
      * @param  array<string, mixed>  $meta
      */

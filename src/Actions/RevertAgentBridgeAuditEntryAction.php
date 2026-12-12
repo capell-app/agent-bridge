@@ -12,12 +12,14 @@ use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
 use Capell\AgentBridge\Support\AgentBridgePageAccess;
 use Capell\AgentBridge\Support\AgentBridgePageRevertPoints;
 use Capell\AgentBridge\Support\AgentBridgePolicyAuthorizer;
+use Capell\Core\Actions\ContentLocks\FindConflictingContentLockAction;
 use Capell\Core\Actions\PageDeletedAction;
 use Capell\Core\EventSourcing\Exceptions\EventSourcingException;
 use Capell\Core\EventSourcing\Exceptions\RollbackBlocked;
 use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -31,7 +33,9 @@ use Lorisleiva\Actions\Concerns\AsObject;
  * person in the admin can do this, never the assistant. They need the same access the
  * undo itself needs: the page's site, and permission to roll the page back or delete it.
  * The undo is refused once anyone has changed the page since, because it would also undo
- * their work; the page history in the editor is the place for that.
+ * their work; the page history in the editor is the place for that. It is also refused for
+ * someone whose changes to the page need review while the page is live, as restoring a
+ * version in the editor is.
  *
  * @method static CapellAgentBridgeAuditEntry run(CapellAgentBridgeAuditEntry $entry, Authenticatable $actor)
  */
@@ -83,6 +87,10 @@ final class RevertAgentBridgeAuditEntryAction
                 __('capell-agent-bridge::admin.revert_page_changed_since'),
             );
 
+            // Someone else has the page open in the editor: undoing now would change it under them.
+            // Refused before anything is written, so the change can still be undone later.
+            $this->refuseWhileSomeoneElseIsEditing($page, $actor);
+
             match ($point->kind) {
                 AgentBridgeRevertKindEnum::RollbackPage => $this->rollBack($page, $point, $actor),
                 AgentBridgeRevertKindEnum::DeletePage => $this->deleteDraft($page),
@@ -127,7 +135,47 @@ final class RevertAgentBridgeAuditEntryAction
 
         throw_unless($allowed, AgentBridgeRevertRefusedException::class, __('capell-agent-bridge::admin.revert_forbidden'));
 
+        // Restoring an earlier version rewrites what visitors see. The earlier version may be a draft, so
+        // judge the page as it is now, as the page history in the editor does: someone whose changes to a
+        // live page need review must not take it off the web from here.
+        throw_if(
+            $point->kind === AgentBridgeRevertKindEnum::RollbackPage && PageReviewGuard::refusesPublicationChange($actor, $page),
+            AgentBridgeRevertRefusedException::class,
+            __('capell-agent-bridge::admin.revert_needs_review'),
+        );
+
         return $page;
+    }
+
+    /**
+     * The holder's name, else their email, so a bare user id is never shown.
+     */
+    private static function lockHolderName(mixed $user): string
+    {
+        if ($user instanceof Model) {
+            foreach (['name', 'email'] as $attribute) {
+                $value = $user->getAttribute($attribute);
+
+                if (is_string($value) && trim($value) !== '') {
+                    return $value;
+                }
+            }
+        }
+
+        return (string) __('capell-agent-bridge::admin.revert_locked_holder');
+    }
+
+    private function refuseWhileSomeoneElseIsEditing(Page $page, Authenticatable $actor): void
+    {
+        $lock = FindConflictingContentLockAction::run($page, $actor);
+
+        if ($lock === null) {
+            return;
+        }
+
+        throw new AgentBridgeRevertRefusedException(__('capell-agent-bridge::admin.revert_locked', [
+            'name' => self::lockHolderName($lock->user),
+        ]));
     }
 
     private function rollBack(Page $page, AgentBridgeRevertPointData $point, Authenticatable $actor): void

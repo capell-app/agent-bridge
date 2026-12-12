@@ -52,8 +52,6 @@ return [
 
     'audit_hash_secret' => env('CAPELL_AGENT_BRIDGE_AUDIT_HASH_SECRET'),
 
-    'enable_user_resource_bridge' => true,
-
     /*
      * Deterministic command interpretation thresholds. These calibrate how much
      * evidence a fallback ranking needs before it may be offered as a

@@ -46,10 +46,7 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 ### Settings migrations
 
 - `packages/agent-bridge/database/settings/2026_05_10_190841_01_add_agent_bridge_settings.php`
-
-### Settings classes
-
-- `AgentBridgeSettings`
+- `packages/agent-bridge/database/settings/2026_12_10_000001_delete_agent_bridge_single_value_settings.php`
 
 ### Models
 
@@ -61,11 +58,11 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 
 ### Filament classes
 
+- `AskCapellAiHeaderMenuItem`
 - `CapellAgentBridgePromptBuilderPage`
 - `AgentBridgeAuditEntriesRelationManager`
 - `AgentBridgeConfirmationsRelationManager`
 - `AgentBridgeTokensRelationManager`
-- `AgentBridgeSettingsSchema`
 
 ### Livewire components
 
@@ -79,6 +76,8 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 
 - `CapellAgentBridgeCapabilityAction`
 - `CapellAgentBridgeCapabilityProvider`
+- `McpV1OutputProjector`
+- `McpV1ReadCapabilityContributor`
 - `ResolvesCapabilityPolicySite`
 
 ### Actions
@@ -111,6 +110,7 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 - `InspectPackageCapabilityAction`
 - `InstallPackageCapabilityAction`
 - `SearchPackagesCapabilityAction`
+- `ApplyPageRollbackCapabilityAction`
 - `ClonePageCapabilityAction`
 - `CreateDraftPageCapabilityAction`
 - `DisablePageCapabilityAction`
@@ -151,6 +151,7 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 - `PageAuthoringOptionsCapabilityInputData`
 - `PageIdCapabilityInputData`
 - `PageReferenceCapabilityInputData`
+- `PageRollbackCapabilityInputData`
 - `SearchPackagesCapabilityInputData`
 - `SearchPagesCapabilityInputData`
 - `SearchSitesCapabilityInputData`
@@ -163,6 +164,7 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 - `CapabilityInvocationData`
 - `CapabilityResultData`
 - `CapabilitySuggestionData`
+- `McpV1ReadDefinitionData`
 
 ### Command signatures
 
@@ -189,7 +191,6 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 - `route: Capell\AgentBridge\Manifest\AgentBridgeRoutesContribution`
 - `scheduled-job: Capell\AgentBridge\Manifest\AgentBridgeAuditPruneScheduleContribution`
 - `schema-extender: Capell\AgentBridge\Manifest\AgentBridgeUserSchemaExtenderContribution`
-- `setting: Capell\AgentBridge\Manifest\AgentBridgeSettingsContribution`
 
 ### Health checks
 
@@ -198,6 +199,7 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 ### Blade views
 
 - `packages/agent-bridge/resources/views/filament/pages/prompt-builder.blade.php`
+- `packages/agent-bridge/resources/views/header/ask-capell-ai-row.blade.php`
 - `packages/agent-bridge/resources/views/livewire/prompt-builder-toolbar-action.blade.php`
 
 

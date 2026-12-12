@@ -115,6 +115,28 @@ final class CapabilitySchemas
     }
 
     /** @return array<string, mixed> */
+    public static function pageRollbackInput(): array
+    {
+        return [
+            'type' => 'object',
+            'required' => ['version'],
+            'anyOf' => [
+                ['required' => ['page']],
+                ['required' => ['page_id']],
+            ],
+            'properties' => [
+                ...self::pageReferenceProperties(),
+                'version' => [
+                    'type' => 'integer',
+                    'minimum' => 1,
+                    'description' => 'The earlier version of the page to restore, as listed in its page history.',
+                ],
+            ],
+            'additionalProperties' => false,
+        ];
+    }
+
+    /** @return array<string, mixed> */
     public static function searchPagesInput(): array
     {
         return [

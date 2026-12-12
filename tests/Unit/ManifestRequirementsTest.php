@@ -6,7 +6,6 @@ use Capell\AgentBridge\Console\Commands\AgentConnectCommand;
 use Capell\AgentBridge\Console\Commands\PruneAgentBridgeAuditEntriesCommand;
 use Capell\AgentBridge\Extenders\AgentBridgeUserSchemaExtender;
 use Capell\AgentBridge\Filament\Pages\CapellAgentBridgePromptBuilderPage;
-use Capell\AgentBridge\Filament\Settings\AgentBridgeSettingsSchema;
 use Capell\AgentBridge\Health\AgentBridgeHealthCheck;
 use Capell\AgentBridge\Manifest\AgentBridgeAdminPageContribution;
 use Capell\AgentBridge\Manifest\AgentBridgeAuditPruneScheduleContribution;
@@ -15,18 +14,15 @@ use Capell\AgentBridge\Manifest\AgentBridgeConsoleCommandsContribution;
 use Capell\AgentBridge\Manifest\AgentBridgeMigrationsContribution;
 use Capell\AgentBridge\Manifest\AgentBridgeModelsContribution;
 use Capell\AgentBridge\Manifest\AgentBridgeRoutesContribution;
-use Capell\AgentBridge\Manifest\AgentBridgeSettingsContribution;
 use Capell\AgentBridge\Manifest\AgentBridgeUserSchemaExtenderContribution;
 use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
 use Capell\AgentBridge\Models\CapellAgentBridgeConfirmation;
 use Capell\AgentBridge\Models\CapellAgentBridgeMediaUpload;
 use Capell\AgentBridge\Models\CapellAgentBridgeSavedPrompt;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
-use Capell\AgentBridge\Settings\AgentBridgeSettings;
 use Capell\Core\Contracts\Extensions\ChecksExtensionHealth;
 use Capell\Core\Contracts\Extensions\ExtensionContribution;
 use Capell\Core\Contracts\Extensions\RegistersExtensionRoute;
-use Capell\Core\Contracts\Extensions\RegistersExtensionSetting;
 use Capell\Core\Contracts\Extensions\RunsExtensionMigration;
 use Capell\Core\Contracts\Extensions\RunsScheduledExtensionJob;
 use Capell\Core\Support\Manifest\ManifestValidator;
@@ -90,20 +86,6 @@ describe('agent-bridge capell.json manifest', function (): void {
         }
     });
 
-    it('keeps the native settings capture optional, outside the marketplace catalogue and on the extension management surface', function () use ($screenshotsContract, $manifest): void {
-        $entries = collect(manifestEntries($screenshotsContract()))->keyBy('id');
-        $entry = $entries->get('agent-bridge-server-health-output');
-        throw_unless(is_array($entry), RuntimeException::class, 'Missing Agent Bridge settings capture.');
-
-        expect($entry['required'] ?? null)->toBeFalse()
-            ->and($entry['url'] ?? '')->toContain('/admin/extensions?manage=capell-app%2Fagent-bridge&surface=agent_bridge')
-            ->and($entry['colorSchemes'] ?? [])->toBe(['light', 'dark'])
-            ->and($entry['notes'] ?? '')->not->toContain('Blocked from marketplace promotion');
-
-        $marketplacePaths = collect(manifestScreenshots($manifest()))->pluck('path')->all();
-        expect($marketplacePaths)->not->toContain('docs/screenshots/agent-bridge-server-health-output.png', 'docs/screenshots/agent-bridge-server-health-output-dark.png');
-    });
-
     it('keeps the accepted token capture optional and outside the marketplace catalogue', function () use ($screenshotsContract, $manifest, $packagePath): void {
         $entries = collect(manifestEntries($screenshotsContract()))->keyBy('id');
         $entry = $entries->get('token-management-or-setup-surface');
@@ -113,7 +95,7 @@ describe('agent-bridge capell.json manifest', function (): void {
             ->and($entry['fullPage'] ?? null)->toBeFalse()
             ->and($entry['notes'] ?? '')->not->toContain('Blocked from marketplace promotion');
         $marketplacePaths = collect(manifestScreenshots($manifest()))->pluck('path')->all();
-        expect($marketplacePaths)->not->toContain('docs/screenshots/token-management-or-setup-surface.png', 'docs/screenshots/token-management-or-setup-surface-dark.png');
+        expect($marketplacePaths)->not->toContain('docs/screenshots/token-management-or-setup-surface.png')->not->toContain('docs/screenshots/token-management-or-setup-surface-dark.png');
 
         $receipt = manifestJsonFileArray(dirname($packagePath, 2) . '/docs/screenshot-receipts/recapture-2026-10-06/agent-bridge--token-management-or-setup-surface.json');
         $provenance = $receipt['provenance'] ?? null;
@@ -174,7 +156,7 @@ describe('agent-bridge capell.json manifest', function (): void {
             ->and(data_get($manifestData, 'commands.pruneAudit'))->toBe('capell:agent-bridge-prune-audit')
             ->and(data_get($manifestData, 'commands.connect'))->toBe('capell:agent:connect')
             ->and(data_get($manifestData, 'capabilities', []))->toBe(['agent-bridge', 'agent-bridge-admin'])
-            ->and(data_get($manifestData, 'settings'))->toBe([AgentBridgeSettings::class])
+            ->and(data_get($manifestData, 'settings'))->toBe([])
             ->and(data_get($manifestData, 'security.publicSurface.tokenizedRoutes', []))->toContain('POST /agent-bridge/capell')
             ->and(data_get($manifestData, 'security.publicSurface.throttledRoutes', []))->toContain('POST /agent-bridge/capell')
             ->and(data_get($manifestData, 'security.sensitiveData.hashedTokenFields', []))->toContain('capell_agent_bridge_confirmations.token')
@@ -216,13 +198,6 @@ describe('agent-bridge capell.json manifest', function (): void {
                     'agent-bridge/capell',
                 ],
                 'defaultEnabledRoutes' => ['agent-bridge/capell'],
-            ])
-            ->toContain([
-                'type' => 'setting',
-                'class' => AgentBridgeSettingsContribution::class,
-                'settingsClass' => AgentBridgeSettings::class,
-                'settingsGroup' => 'agent_bridge',
-                'settingsSchema' => AgentBridgeSettingsSchema::class,
             ])
             ->toContain([
                 'type' => 'migration',
@@ -298,7 +273,6 @@ describe('agent-bridge capell.json manifest', function (): void {
             ]);
 
         expect(class_implements(AgentBridgeRoutesContribution::class))->toContain(RegistersExtensionRoute::class)
-            ->and(class_implements(AgentBridgeSettingsContribution::class))->toContain(RegistersExtensionSetting::class)
             ->and(class_implements(AgentBridgeMigrationsContribution::class))->toContain(RunsExtensionMigration::class)
             ->and(class_implements(AgentBridgeAdminPageContribution::class))->toContain(ExtensionContribution::class)
             ->and(class_implements(AgentBridgeBuiltInCapabilitiesContribution::class))->toContain(ExtensionContribution::class)

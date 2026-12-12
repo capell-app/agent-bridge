@@ -10,6 +10,7 @@ use Capell\AgentBridge\Contracts\CapellAgentBridgeCapabilityAction;
 use Capell\AgentBridge\Data\Capabilities\TransitionPagePublicationCapabilityInputData;
 use Capell\AgentBridge\Data\CapabilityInvocationData;
 use Capell\AgentBridge\Data\CapabilityResultData;
+use Capell\AgentBridge\Support\AgentBridgeContentLock;
 use Capell\AgentBridge\Support\AgentBridgePolicyAuthorizer;
 use Capell\AgentBridge\Support\AgentBridgeRecordResolver;
 use Capell\AgentBridge\Support\AgentBridgeValue;
@@ -28,6 +29,7 @@ final class TransitionPagePublicationCapabilityAction implements CapellAgentBrid
     public function preview(CapabilityInvocationData $invocation): CapabilityResultData
     {
         [$page, $request] = $this->context($invocation);
+        resolve(AgentBridgeContentLock::class)->assertUnlocked($page, $invocation->user);
         $result = $this->evaluateTransition($request);
 
         return new CapabilityResultData(
@@ -43,7 +45,7 @@ final class TransitionPagePublicationCapabilityAction implements CapellAgentBrid
     public function execute(CapabilityInvocationData $invocation): CapabilityResultData
     {
         [$page, $request] = $this->context($invocation);
-        $result = $this->executeTransition($request);
+        $result = resolve(AgentBridgeContentLock::class)->hold($page, $invocation->user, fn (): PublicationTransitionResultData => $this->executeTransition($request));
 
         return new CapabilityResultData(
             ok: $this->isSuccessful($result),

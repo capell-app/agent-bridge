@@ -4,25 +4,27 @@ declare(strict_types=1);
 
 namespace Capell\AgentBridge\Providers;
 
+use Capell\Admin\Contracts\AdminTools\HeaderMenuItem;
 use Capell\Admin\Contracts\Bridges\UserResourceBridge;
-use Capell\Admin\Data\Extensions\ExtensionManagementSurfaceData;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
 use Capell\AgentBridge\Bridges\AgentBridgeAdminBridge;
 use Capell\AgentBridge\Capabilities\BuiltInAgentBridgeCapabilityProvider;
 use Capell\AgentBridge\Console\Commands\AgentConnectCommand;
 use Capell\AgentBridge\Console\Commands\PruneAgentBridgeAuditEntriesCommand;
 use Capell\AgentBridge\Contracts\CapellAgentBridgeCapabilityProvider;
+use Capell\AgentBridge\Contracts\McpV1ReadCapabilityContributor;
 use Capell\AgentBridge\Extenders\AgentBridgeUserSchemaExtender;
+use Capell\AgentBridge\Filament\Header\AskCapellAiHeaderMenuItem;
 use Capell\AgentBridge\Filament\Pages\CapellAgentBridgePromptBuilderPage;
-use Capell\AgentBridge\Filament\Settings\AgentBridgeSettingsSchema;
 use Capell\AgentBridge\Livewire\PromptBuilderToolbarAction;
 use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
 use Capell\AgentBridge\Models\CapellAgentBridgeConfirmation;
 use Capell\AgentBridge\Models\CapellAgentBridgeMediaUpload;
 use Capell\AgentBridge\Models\CapellAgentBridgeSavedPrompt;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
-use Capell\AgentBridge\Settings\AgentBridgeSettings;
+use Capell\AgentBridge\Support\AgentBridgeMcpV1ReadCapabilities;
 use Capell\AgentBridge\Support\AgentBridgePolicyAuthorizer;
 use Capell\AgentBridge\Support\AgentBridgeValue;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
@@ -31,14 +33,12 @@ use Capell\AgentBridge\Tools\Boost\ListBoostCapabilitiesToolAdapter;
 use Capell\AgentBridge\Tools\Boost\PreviewBoostCapabilityToolAdapter;
 use Capell\Core\Actions\Install\RegisterProviderCommandsInCurrentProcessAction;
 use Capell\Core\Facades\CapellCore;
-use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
 use Capell\Core\Support\Packages\RegistersInstalledRuntime;
 use Capell\Core\Support\Packages\RouteGroupIsolation;
 use Capell\Core\Support\Privacy\PrivacySubjectRegistry;
-use Capell\Core\Support\Settings\SettingsGroupMetadata;
+use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Support\Facades\FilamentView;
-use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Routing\Router;
@@ -75,6 +75,7 @@ final class AgentBridgeServiceProvider extends ServiceProvider
     protected function bootInstalledRuntime(): void
     {
         $this->app->singleton(CapellAgentBridgeCapabilityRegistry::class, fn (): CapellAgentBridgeCapabilityRegistry => new CapellAgentBridgeCapabilityRegistry);
+        $this->app->singleton(AgentBridgeMcpV1ReadCapabilities::class, fn (): AgentBridgeMcpV1ReadCapabilities => new AgentBridgeMcpV1ReadCapabilities);
 
         $this->publishes([
             __DIR__ . '/../../config/capell-agent-bridge.php' => config_path('capell-agent-bridge.php'),
@@ -85,7 +86,6 @@ final class AgentBridgeServiceProvider extends ServiceProvider
         });
 
         $this->registerModels();
-        $this->registerSettingsIntegration();
         $this->registerAdminIntegration();
         $this->registerPolicyAbilities();
         $this->registerBoostIntegration();
@@ -171,40 +171,16 @@ final class AgentBridgeServiceProvider extends ServiceProvider
             return;
         }
 
+        // "Ask Capell AI" is a row in the admin header's Tools menu; the prompt builder it opens is mounted once,
+        // at the end of the page, so the dialog is not inside the menu panel.
+        $this->app->tag([AskCapellAiHeaderMenuItem::class], HeaderMenuItem::TAG);
+
         FilamentView::registerRenderHook(
-            PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-            fn (): string => Blade::render('@livewire($component)', ['component' => 'capell-agent-bridge.prompt-builder-toolbar-action']),
+            PanelsRenderHook::BODY_END,
+            fn (): string => Filament::auth()->check() && Filament::getCurrentPanel()?->hasPlugin(CapellAdminPlugin::ID) === true
+                ? Blade::render('@livewire($component)', ['component' => 'capell-agent-bridge.prompt-builder-toolbar-action'])
+                : '',
         );
-    }
-
-    private function registerSettingsIntegration(): void
-    {
-        $settings = AgentBridgeValue::stringList(config('settings.settings', []), 'Registered settings classes');
-
-        if (! in_array(AgentBridgeSettings::class, $settings, true)) {
-            $settings[] = AgentBridgeSettings::class;
-        }
-
-        config(['settings.settings' => $settings]);
-
-        resolve(PackageSurfaceRegistrar::class)->settingsClass(AgentBridgeSettings::group(), AgentBridgeSettings::class);
-        resolve(PackageSurfaceRegistrar::class)->settingsSchema(AgentBridgeSettings::group(), AgentBridgeSettingsSchema::class);
-
-        CapellAdmin::registerExtensionManagementSurface(ExtensionManagementSurfaceData::settings(
-            packageName: self::$packageName,
-            label: 'capell-agent-bridge::admin.settings_title',
-            settingsGroup: AgentBridgeSettings::group(),
-            icon: Heroicon::OutlinedSparkles,
-        ));
-
-        resolve(PackageSurfaceRegistrar::class)->settingsMetadata(new SettingsGroupMetadata(
-            group: AgentBridgeSettings::group(),
-            label: 'capell-agent-bridge::admin.settings_title',
-            icon: Heroicon::OutlinedSparkles,
-            navigationGroup: 'settings',
-            navigationSort: 94,
-            packageName: self::$packageName,
-        ));
     }
 
     private function registerUserResourceBridgeFallback(): void
@@ -263,6 +239,12 @@ final class AgentBridgeServiceProvider extends ServiceProvider
                     $provider->registerCapabilities($registry);
                 }
             }
+
+            // Read contributions are checked against the full registry, so they come last.
+            $this->app->make(AgentBridgeMcpV1ReadCapabilities::class)->registerContributors(
+                $this->app->tagged(McpV1ReadCapabilityContributor::class),
+                $registry,
+            );
         });
     }
 }

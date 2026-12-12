@@ -9,7 +9,6 @@ use Capell\AgentBridge\Enums\AgentBridgeTokenLifecycleStatus;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
-use Capell\AgentBridge\Settings\AgentBridgeSettings;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\Core\Contracts\Extensions\ChecksExtensionHealth;
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
@@ -37,7 +36,6 @@ final class AgentBridgeHealthCheck implements ChecksExtensionHealth
             self::checkTables(),
             self::checkCapabilityRegistry(),
             self::checkServerPolicyCoverage(),
-            self::checkSettings(),
             self::checkRoutes(),
             self::checkConnectivity(),
         ]);
@@ -243,32 +241,6 @@ final class AgentBridgeHealthCheck implements ChecksExtensionHealth
                 $withPolicyAbility,
             ),
             id: 'legacy.agent.bridge.server.policy.coverage',
-        );
-    }
-
-    private static function checkSettings(): DoctorCheckResultData
-    {
-        try {
-            $settings = resolve(AgentBridgeSettings::class);
-            $bridgeEnabled = $settings->enable_user_resource_bridge;
-        } catch (Throwable $throwable) {
-            return new DoctorCheckResultData(
-                label: 'Agent Bridge: settings valid',
-                passed: false,
-                message: 'Unable to resolve Agent Bridge settings.',
-                remediation: $throwable->getMessage(),
-                id: 'legacy.agent.bridge.settings',
-            );
-        }
-
-        return new DoctorCheckResultData(
-            label: 'Agent Bridge: settings valid',
-            passed: true,
-            message: sprintf(
-                'Settings loaded. User resource bridge: %s.',
-                $bridgeEnabled ? 'enabled' : 'disabled',
-            ),
-            id: 'legacy.agent.bridge.settings',
         );
     }
 

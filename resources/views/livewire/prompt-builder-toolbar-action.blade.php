@@ -1,30 +1,4 @@
 <div>
-    <button
-        type="button"
-        wire:click="openBuilder"
-        class="hover:text-primary-600 focus:text-primary-600 dark:hover:text-primary-400 dark:focus:text-primary-400 flex h-8 flex-shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-gray-600 transition-colors focus:outline-none dark:text-gray-300"
-        title="{{ __('capell-agent-bridge::admin.prompt_builder_tooltip') }}"
-        aria-label="{{ __('capell-agent-bridge::admin.prompt_builder_tooltip') }}"
-    >
-        <svg
-            class="h-5 w-5 flex-shrink-0"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            aria-hidden="true"
-        >
-            <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M7.5 8.25h9M7.5 12h5.25M21 12c0 4.142-4.03 7.5-9 7.5a10.4 10.4 0 0 1-3.226-.504L3 20.25l1.816-4.238C3.667 14.836 3 13.455 3 12c0-4.142 4.03-7.5 9-7.5s9 3.358 9 7.5Z"
-            />
-        </svg>
-        <span class="whitespace-nowrap">
-            {{ __('capell-agent-bridge::admin.prompt_builder_tool') }}
-        </span>
-    </button>
-
     @if ($isOpen)
         <div
             id="agent-bridge-prompt-builder"

@@ -11,6 +11,7 @@ return [
             'approval_required' => 'This change is waiting for the person you act for to approve it in Capell admin, under Agent Bridge confirmations on their user page. Confirm again with the same token and payload after they approve it.',
             'confirmation_invalid' => 'The confirmation is invalid, expired, used, declined, or no longer matches the request.',
             'conflict' => 'The resource changed or is no longer an editable draft. Refresh it and retry.',
+            'content_locked' => 'Someone is editing this page in Capell admin, so nothing was changed. Try again once they have finished.',
             'forbidden' => 'The authenticated user is not allowed to perform this operation.',
             'internal_error' => 'The Agent Bridge could not complete the request safely.',
             'invalid_request' => 'The request does not match the frozen MCP v1 contract.',

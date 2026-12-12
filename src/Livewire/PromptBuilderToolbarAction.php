@@ -17,6 +17,7 @@ use Filament\Notifications\Notification;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Throwable;
 
@@ -50,6 +51,8 @@ final class PromptBuilderToolbarAction extends Component
         ]);
     }
 
+    /** Opened from the "Ask Capell AI" row in the admin header's Tools menu. */
+    #[On('capell-agent-bridge-open-prompt-builder')]
     public function openBuilder(): void
     {
         $this->isOpen = true;

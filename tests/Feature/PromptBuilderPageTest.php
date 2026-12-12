@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
+use Capell\Admin\Livewire\Header\AdminTools;
 use Capell\AgentBridge\Actions\BuildAgentBridgePromptAction;
 use Capell\AgentBridge\Actions\Fixtures\PrepareAgentBridgeScreenshotAction;
 use Capell\AgentBridge\Actions\SaveAgentBridgePromptAction;
@@ -29,8 +31,8 @@ use Filament\Panel;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\Blade;
 use Livewire\Livewire;
+use Sinnbeck\DomAssertions\Support\DomParser;
 use Workbench\App\Actions\AssertScreenshotFixtureEnvironmentAction;
 
 beforeEach(function (): void {
@@ -43,6 +45,17 @@ beforeEach(function (): void {
     Filament::bootCurrentPanel();
     Filament::setServingStatus();
 });
+
+/** This package's test application registers no admin panel, so stand in a panel that carries the Capell admin plugin. */
+function capellAdminPanelFixture(): Panel
+{
+    $panel = Mockery::mock(Panel::class)->makePartial();
+    $panel->id('capell-admin-fixture');
+    $panel->shouldReceive('hasPlugin')->with(CapellAdminPlugin::ID)->andReturnTrue();
+    $panel->shouldReceive('getAuthGuard')->andReturn('web');
+
+    return $panel;
+}
 
 it('renders distinct seeded token confirmation and audit relation tables', function (): void {
     $user = User::query()->create(['name' => 'Screenshot operator', 'email' => 'screenshot@example.test', 'password' => 'password']);
@@ -448,19 +461,65 @@ it('rejects direct saved prompt updates for another admin user', function (): vo
     expect($otherPrompt->refresh()->name)->toBe('Other admin prompt');
 });
 
-it('registers the toolbar Livewire component used by the global search render hook', function (): void {
-    expect(FilamentView::hasRenderHook(PanelsRenderHook::GLOBAL_SEARCH_BEFORE))->toBeTrue();
-
-    $html = Blade::render('@livewire($component)', [
-        'component' => 'capell-agent-bridge.prompt-builder-toolbar-action',
+it('puts Ask Capell AI in the admin header Tools menu and mounts the prompt builder once at the end of the page', function (): void {
+    $user = User::query()->create([
+        'name' => 'Tools Admin',
+        'email' => 'tools-admin@example.com',
+        'password' => 'password',
     ]);
 
-    expect($html)
-        ->toContain(__('capell-agent-bridge::admin.prompt_builder_tooltip'))
-        ->toContain(__('capell-agent-bridge::admin.prompt_builder_tool'))
-        ->toContain('wire:click="openBuilder"')
-        ->toContain('M7.5 8.25h9')
-        ->not->toContain('agent-bridge-prompt-builder-title');
+    $this->actingAs($user);
+
+    // The Tools menu as the admin header renders it.
+    $tools = Livewire::test(AdminTools::class)->assertSuccessful()->html();
+    $xpath = new DOMXPath(DomParser::new($tools)->getDocument());
+    $rows = $xpath->query('//*[@data-capell-header-menu]//button[@data-capell-agent-bridge-ask-ai]');
+    assert($rows instanceof DOMNodeList);
+    $row = $rows->item(0);
+    assert($row instanceof DOMElement);
+
+    expect($rows->length)->toBe(1)
+        ->and($row->textContent)->toContain(__('capell-agent-bridge::admin.prompt_builder_tool'))
+        ->and($row->getAttribute('x-on:click'))->toContain("\$dispatch('capell-agent-bridge-open-prompt-builder')");
+
+    // No header button of its own any more, and the dialog sits at the end of the page, outside the menu panel.
+    Filament::setCurrentPanel(capellAdminPanelFixture());
+    $searchBefore = FilamentView::renderHook(PanelsRenderHook::GLOBAL_SEARCH_BEFORE)->toHtml();
+    $bodyEnd = FilamentView::renderHook(PanelsRenderHook::BODY_END)->toHtml();
+
+    expect($searchBefore)->not->toContain(__('capell-agent-bridge::admin.prompt_builder_tool'))
+        ->and($bodyEnd)->toContain('wire:name="capell-agent-bridge.prompt-builder-toolbar-action"')
+        ->and($bodyEnd)->not->toContain('agent-bridge-prompt-builder-title');
+});
+
+it('mounts the prompt builder only for a signed-in user on a Capell admin panel', function (): void {
+    $bodyEnd = static fn (): string => FilamentView::renderHook(PanelsRenderHook::BODY_END)->toHtml();
+    Filament::setCurrentPanel(capellAdminPanelFixture());
+
+    // Signed out: nothing to mount.
+    expect($bodyEnd())->not->toContain('capell-agent-bridge.prompt-builder-toolbar-action');
+
+    $this->actingAs(User::query()->create([
+        'name' => 'Header Admin',
+        'email' => 'header-admin@example.com',
+        'password' => 'password',
+    ]));
+    Filament::setCurrentPanel(Panel::make()->id('other-panel'));
+
+    // A panel without the Capell admin plugin.
+    expect($bodyEnd())->not->toContain('capell-agent-bridge.prompt-builder-toolbar-action');
+
+    Filament::setCurrentPanel(capellAdminPanelFixture());
+
+    expect($bodyEnd())->toContain('capell-agent-bridge.prompt-builder-toolbar-action');
+});
+
+it('opens the prompt builder when the Tools row dispatches its event', function (): void {
+    Livewire::test(PromptBuilderToolbarAction::class)
+        ->assertSet('isOpen', false)
+        ->dispatch('capell-agent-bridge-open-prompt-builder')
+        ->assertSet('isOpen', true)
+        ->assertSeeHtml('id="agent-bridge-prompt-builder-title"');
 });
 
 it('renders the toolbar slide-over only after click and refreshes prompt text on edits', function (): void {

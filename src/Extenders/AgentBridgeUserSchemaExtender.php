@@ -12,7 +12,6 @@ use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeToke
 use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
 use Capell\AgentBridge\Models\CapellAgentBridgeConfirmation;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
-use Capell\AgentBridge\Settings\AgentBridgeSettings;
 use Carbon\CarbonInterface;
 use DateTimeInterface;
 use Filament\Infolists\Components\TextEntry;
@@ -21,19 +20,11 @@ use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Date;
 use Override;
-use Throwable;
 
 final class AgentBridgeUserSchemaExtender extends AbstractUserResourceBridge
 {
-    #[Override]
-    public function supports(UserSchemaContextData $context): bool
-    {
-        try {
-            return resolve(AgentBridgeSettings::class)->enable_user_resource_bridge;
-        } catch (Throwable) {
-            return false;
-        }
-    }
+    /** The activity figures shown on the user edit page, each under its own label. */
+    private const array SUMMARY_FIELDS = ['tokens', 'confirmations', 'approved', 'audit_entries', 'active', 'expired', 'last_used', 'next_expiry'];
 
     #[Override]
     public function extendSidebarComponents(Schema $schema, UserSchemaContextData $context): array
@@ -42,14 +33,25 @@ final class AgentBridgeUserSchemaExtender extends AbstractUserResourceBridge
             return [];
         }
 
+        $record = $context->record;
+        $summary = null;
+        $entries = [];
+
+        foreach (self::SUMMARY_FIELDS as $field) {
+            $entries[] = TextEntry::make('agent_bridge_activity_' . $field)
+                ->label(__('capell-agent-bridge::admin.user_agent_activity_fields.' . $field))
+                ->inlineLabel()
+                ->state(function () use (&$summary, $record, $field): string {
+                    $summary ??= $this->summarizeUserActivity($record);
+
+                    return (string) $summary[$field];
+                });
+        }
+
         return [
             Section::make(__('capell-agent-bridge::admin.user_agent_activity'))
                 ->compact()
-                ->schema([
-                    TextEntry::make('agent_bridge_activity_summary')
-                        ->hiddenLabel()
-                        ->state(fn (): string => $this->summaryLine($context->record)),
-                ]),
+                ->schema($entries),
         ];
     }
 
@@ -101,11 +103,6 @@ final class AgentBridgeUserSchemaExtender extends AbstractUserResourceBridge
             'last_used' => $this->formatDate($lastUsedAt),
             'next_expiry' => $this->formatDate($nextExpiryAt),
         ];
-    }
-
-    private function summaryLine(Model $user): string
-    {
-        return __('capell-agent-bridge::admin.user_agent_activity_summary', $this->summarizeUserActivity($user));
     }
 
     private function formatDate(mixed $date): string

@@ -135,24 +135,6 @@
             "evidenceKind": "installed-app-filament-capture",
             "user": "admin",
             "colorSchemes": ["light", "dark"]
-        },
-        {
-            "id": "agent-bridge-server-health-output",
-            "title": "Agent Bridge user resource settings.",
-            "package": "agent-bridge",
-            "surface": "admin",
-            "targetType": "admin-surface",
-            "target": "AgentBridgeSettings",
-            "scenario": "admin-form",
-            "url": "/admin/extensions?manage=capell-app%2Fagent-bridge&surface=agent_bridge",
-            "waitFor": ".fi-modal-window:has(button[role=\"switch\"][id$=\"enable_user_resource_bridge\"])",
-            "required": false,
-            "notes": "Approved existing native settings contract. Capture the native Agent Bridge management slide-over on Extensions, which shows the Show Agent Bridge details on users switch. Read only; do not toggle or save. This workflow does not expose endpoint health or token-request status, so the historical id does not describe the frame.",
-            "useCase": "An administrator controls whether Agent Bridge activity details and related records appear on supported user edit pages.",
-            "screenshotPath": "packages/agent-bridge/docs/screenshots/agent-bridge-server-health-output.png",
-            "darkScreenshotPath": "packages/agent-bridge/docs/screenshots/agent-bridge-server-health-output-dark.png",
-            "user": "admin",
-            "colorSchemes": ["light", "dark"]
         }
     ],
     "notCaptured": [

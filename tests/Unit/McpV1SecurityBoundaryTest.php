@@ -132,7 +132,7 @@ it('projects site tool output without exposing adversarial admin or implementati
     $encoded = json_encode($projected, JSON_THROW_ON_ERROR);
 
     expect(mcpV1NestedValue($projected, ['result', 'data', 'sites', 0, 'domains', 0, 'url']))->toBe('https://example.test/')
-        ->and($encoded)->not->toContain('edit_url', 'permissions', 'signed_url', 'signature=secret', '/admin/');
+        ->and($encoded)->not->toContain('edit_url')->not->toContain('permissions')->not->toContain('signed_url')->not->toContain('signature=secret')->not->toContain('/admin/');
 });
 
 it('rejects malformed and out-of-range capability integer output with one stable error', function (array $data): void {
@@ -198,7 +198,7 @@ it('projects page content as portable text without authoring or implementation m
     $encoded = json_encode($content, JSON_THROW_ON_ERROR);
 
     expect($content)->toBe(['format' => 'plain_text', 'text' => 'Safe public copy'])
-        ->and($encoded)->not->toContain('data-capell', 'wire:key', 'selector', '/admin/', 'signature', 'Capell\\Admin', 'capell-app/core');
+        ->and($encoded)->not->toContain('data-capell')->not->toContain('wire:key')->not->toContain('selector')->not->toContain('/admin/')->not->toContain('signature')->not->toContain('Capell\\Admin')->not->toContain('capell-app/core');
 });
 
 it('rejects counterfeit risk confirmation preview and schema metadata', function (): void {
@@ -296,8 +296,8 @@ function mcpV1MapProjectionFailure(callable $project): array
 {
     try {
         $project();
-    } catch (UnexpectedValueException $exception) {
-        return (new AgentBridgeMcpV1ErrorMapper)->map($exception);
+    } catch (UnexpectedValueException $unexpectedValueException) {
+        return (new AgentBridgeMcpV1ErrorMapper)->map($unexpectedValueException);
     }
 
     throw new RuntimeException('Expected malformed capability output to fail closed.');

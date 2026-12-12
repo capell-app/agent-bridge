@@ -64,6 +64,55 @@ $this->app->tag(DemoCapabilityProvider::class, CapellAgentBridgeCapabilityProvid
 
 Keys and scopes are part of the external contract. Keep them stable once a client has been issued scopes.
 
+## Make a Read Capability Reachable with a Personal Key
+
+Personal keys reach capabilities over MCP v1 only through a closed allowlist. A package can add a read capability to it by tagging a `McpV1ReadCapabilityContributor`. Packages cannot add writes: new writes stay admin-only, and only the built-in draft writes are reachable with a personal key.
+
+```php
+use Capell\AgentBridge\Contracts\McpV1ReadCapabilityContributor;
+use Capell\AgentBridge\Data\McpV1ReadDefinitionData;
+use Capell\AgentBridge\Enums\CapabilityRiskEnum;
+
+final class ReviewsSummaryMcpContributor implements McpV1ReadCapabilityContributor
+{
+    public function definition(): McpV1ReadDefinitionData
+    {
+        return new McpV1ReadDefinitionData(
+            key: 'capell.reviews.summary',
+            scope: 'capell.reviews.read',
+            risk: CapabilityRiskEnum::Read,
+            action: ReviewsSummaryCapabilityAction::class,
+            requiredPackage: 'capell-app/reviews',
+            inputDataClass: ReviewsSummaryInputData::class,
+            inputSchema: ReviewsSummarySchemas::input(),
+            auditEvent: 'capell_reviews.summary',
+            projector: ReviewsSummaryProjector::class,
+        );
+    }
+}
+
+$this->app->tag(ReviewsSummaryMcpContributor::class, McpV1ReadCapabilityContributor::class);
+```
+
+Register the capability itself through your `CapellAgentBridgeCapabilityProvider` as well. It must match the definition exactly: the same key, scope, action, required package, policy ability, input data class and input schema, `CapabilityServerEnum::Site`, `CapabilityRiskEnum::Read`, `requiresConfirmation: false`, `supportsPreview: true`, `public: false`, `outputDataClass: CapabilityResultData::class` and `outputSchema: CapabilitySchemas::capabilityResultOutput()`. A capability that differs in any of these is left out of the catalogue and refused.
+
+The projector implements `McpV1OutputProjector::project(array $data): array`. It receives the `data` of your action's result and returns the only fields a client sees. Return strings, numbers, booleans, null and arrays of them; any object is refused. Do not return admin or signed URLs.
+
+A key can be limited to some sites. Your action must honour that limit itself: narrow its queries with `AgentBridgePageAccess::constrainSiteQuery()` or `constrainPageQuery()`, or check a site with `AgentBridgePageAccess::authorizeSite()`, so a site-limited key never reads another site's data.
+
+Agent Bridge refuses a definition at boot when:
+
+- its risk is not `read`;
+- its scope is not `capell.<name>.read`;
+- its key is not `capell.` followed by lowercase letters, digits, dots or underscores, or is longer than 64 characters;
+- its key is already in the allowlist;
+- its action is a built-in capability action, or any capability that is not read risk runs the same action;
+- its projector or input data class is missing or of the wrong type.
+
+A read executes without confirmation, which is why its action may not be shared with, or extend, the action of a capability that writes. Agent Bridge checks this again on every call, so a write capability registered later still closes the read.
+
+The frozen MCP v1 contract in `tests/Fixtures/mcp-v1-external-client.json` covers the built-in capabilities only. Contributed reads appear after them in `capell-site-list-capabilities`, and `scripts/verify-mcp-v1-transports.php` checks that each one is read risk, needs no confirmation and uses a `capell.*.read` scope.
+
 ## Write a Capability Action
 
 Actions implement both `preview()` and `execute()`. Mutating actions should return enough preview data for a human or calling agent to see what will change before confirming.
@@ -168,7 +217,6 @@ Only capabilities visible to the current server and token scopes take part in in
 | `capell-agent-bridge.audit_retention_days`            | Audit retention window used by the pruning command. Defaults to 90 days.                                                      |
 | `capell-agent-bridge.agent_knowledge.published_paths` | Package documentation served whole to knowledge tools.                                                                        |
 | `capell-agent-bridge.agent_knowledge.opt_in_paths`    | Application documentation served only when marked for agents.                                                                 |
-| `capell-agent-bridge.enable_user_resource_bridge`     | Adds token and bridge controls to the user admin resource.                                                                    |
 | `capell-agent-bridge.routes.home`                     | Optional discovery document route. Disabled by default.                                                                       |
 | `capell-agent-bridge.routes.knowledge`                | Optional knowledge server route. Disabled by default.                                                                         |
 | `capell-agent-bridge.routes.site`                     | Authenticated site MCP server route. Enabled by default.                                                                      |

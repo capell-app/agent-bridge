@@ -11,6 +11,7 @@ return [
             'approval_required' => 'Diese Änderung wartet darauf, dass die Person, für die Sie handeln, sie im Capell-Admin unter „Agent Bridge-Bestätigungen“ auf ihrer Benutzerseite freigibt. Bestätigen Sie erneut mit demselben Token und denselben Nutzdaten, sobald die Freigabe erfolgt ist.',
             'confirmation_invalid' => 'Die Bestätigung ist ungültig, abgelaufen, bereits verwendet, abgelehnt worden oder passt nicht mehr zur Anfrage.',
             'conflict' => 'Die Ressource wurde geändert oder ist kein bearbeitbarer Entwurf mehr. Laden Sie sie neu und versuchen Sie es erneut.',
+            'content_locked' => 'Jemand bearbeitet diese Seite gerade in Capell admin, daher wurde nichts geändert. Versuchen Sie es erneut, sobald die Person fertig ist.',
             'forbidden' => 'Der angemeldete Benutzer darf diesen Vorgang nicht ausführen.',
             'internal_error' => 'Agent Bridge konnte die Anfrage nicht sicher abschließen.',
             'invalid_request' => 'Die Anfrage entspricht nicht dem festgelegten MCP-v1-Vertrag.',

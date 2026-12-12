@@ -26,7 +26,7 @@ The same screen can build and save a reusable, structured prompt for an external
 
 ## Manage an agent token
 
-When the user bridge is enabled, edit the user who owns the integration and use the **Tokens** relation. Create a token with only the scopes it needs and an expiry date. Every token expires: the date defaults to 90 days ahead and cannot be more than 365 days ahead. Your developer can change both limits with the `token_default_lifetime_days` and `token_maximum_lifetime_days` settings. Copy the token when it is shown: Capell displays the plain token only once at creation or rotation.
+Edit the user who owns the integration and use the **Tokens** relation. Create a token with only the scopes it needs and an expiry date. Every token expires: the date defaults to 90 days ahead and cannot be more than 365 days ahead. Your developer can change both limits with the `token_default_lifetime_days` and `token_maximum_lifetime_days` settings. Copy the token when it is shown: Capell displays the plain token only once at creation or rotation.
 
 You can also limit a token further when you create it:
 
@@ -58,7 +58,7 @@ The audit entries on a user page list what their tokens did. When an entry recor
 
 ## Settings and safeguards
 
-- The **Show Agent Bridge details on users** setting controls the user-record integration; it must be enabled alongside the corresponding Admin setting before those panels appear.
+- Agent Bridge activity, tokens, confirmations and audit entries appear on every supported user record.
 - Capabilities are limited to the current user's permissions. Do not create broad-scope tokens for routine work.
 - Treat the command centre and token management as integration-administrator work. Review previews carefully, and revoke a token immediately if you no longer trust the connected client.
 - Audit entries are retained for 90 days by default, then pruned daily. Your developer can change the retention setting; the `capell:agent-bridge-prune-audit` command also accepts a manual `--days` override.

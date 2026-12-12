@@ -6,11 +6,6 @@ use Capell\AgentBridge\Health\AgentBridgeHealthCheck;
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Illuminate\Support\Facades\Schema;
 
-beforeEach(function (): void {
-    $settingsMigration = require dirname(__DIR__, 2) . '/database/settings/2026_05_10_190841_01_add_agent_bridge_settings.php';
-    $settingsMigration->up();
-});
-
 it('returns a compatible capell api version', function (): void {
     expect(AgentBridgeHealthCheck::compatibleCapellApiVersion())->toBe('^1.0');
 });
@@ -18,7 +13,7 @@ it('returns a compatible capell api version', function (): void {
 it('runs diagnostics and returns a collection of check results', function (): void {
     $results = AgentBridgeHealthCheck::runDiagnostics();
 
-    expect($results)->toHaveCount(7)
+    expect($results)->toHaveCount(6)
         ->and($results->every(fn (mixed $check): bool => $check instanceof DoctorCheckResultData))->toBeTrue();
 });
 

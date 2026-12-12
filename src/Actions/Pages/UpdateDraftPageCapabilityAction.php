@@ -11,6 +11,7 @@ use Capell\AgentBridge\Data\CapabilityInvocationData;
 use Capell\AgentBridge\Data\CapabilityResultData;
 use Capell\AgentBridge\Exceptions\AgentBridgeMcpV1ConflictException;
 use Capell\AgentBridge\Support\AgentBridgeAiProvenance;
+use Capell\AgentBridge\Support\AgentBridgeContentLock;
 use Capell\AgentBridge\Support\AgentBridgePageRevertPoints;
 use Capell\AgentBridge\Support\AgentBridgePolicyAuthorizer;
 use Capell\AgentBridge\Support\AgentBridgeRecordResolver;
@@ -33,6 +34,7 @@ final class UpdateDraftPageCapabilityAction implements CapellAgentBridgeCapabili
         $payload = $this->validatedPayload($invocation->payload);
         $input = UpdateDraftPageCapabilityInputData::fromPayload($payload);
         $page = $this->page($invocation, $payload);
+        resolve(AgentBridgeContentLock::class)->assertUnlocked($page, $invocation->user);
 
         return new CapabilityResultData(
             ok: true,
@@ -76,7 +78,8 @@ final class UpdateDraftPageCapabilityAction implements CapellAgentBridgeCapabili
         );
 
         $versionBefore = 0;
-        $updated = DB::transaction(function () use ($page, $payload, $input, $updates, $translationFields, $invocation, &$versionBefore): array {
+        // Bound by reference here, not inside an arrow function, which would copy $versionBefore.
+        $write = function () use ($page, $payload, $input, $updates, $translationFields, $invocation, &$versionBefore): array {
             $page = Page::query()->whereKey($page->getKey())->lockForUpdate()->firstOrFail();
             $this->assertDraftRevision($page, $input->expected_revision, lock: true);
             // Read under the lock, so the revert point is the version this change replaced.
@@ -139,7 +142,8 @@ final class UpdateDraftPageCapabilityAction implements CapellAgentBridgeCapabili
             $page->forceFill($updates)->save();
 
             return array_values(array_unique($updated));
-        });
+        };
+        $updated = resolve(AgentBridgeContentLock::class)->hold($page, $invocation->user, fn (): array => DB::transaction($write));
 
         return new CapabilityResultData(
             ok: true,

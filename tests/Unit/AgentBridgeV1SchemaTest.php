@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\AgentBridge\Actions\CreateAgentBridgeTokenAction;
 use Capell\AgentBridge\Capabilities\BuiltInAgentBridgeCapabilityProvider;
+use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Servers\CapellLocalSiteServer;
 use Capell\AgentBridge\Support\AgentBridgeMcpV1Policy;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
@@ -19,7 +20,7 @@ it('matches the frozen external client v1 catalogue and schemas', function (): v
     $policy = new AgentBridgeMcpV1Policy;
 
     $catalogue = $policy->allowedCapabilities($registry->all())
-        ->map(fn ($capability): array => $policy->capabilityPayload($capability))
+        ->map(fn (CapabilityData $capability): array => $policy->capabilityPayload($capability))
         ->values()
         ->all();
 
@@ -33,7 +34,7 @@ it('matches the frozen external client v1 catalogue and schemas', function (): v
         'outputSchemaSha256' => hash('sha256', json_encode($capability['outputSchema'], JSON_THROW_ON_ERROR)),
     ], $catalogue);
     $fixture = agentBridgeV1Fixture(json_decode(
-        File::get(dirname(__DIR__) . '/Fixtures/mcp-v1-external-client.json'),
+        File::get(__DIR__ . '/../Fixtures/mcp-v1-external-client.json'),
         true,
         512,
         JSON_THROW_ON_ERROR,
@@ -62,16 +63,14 @@ it('matches the frozen external client v1 catalogue and schemas', function (): v
         ->and($fixtureServerVersion)->toBe('1.0.0')
         ->and($fixtureHttpRoute)->toBe(config('capell-agent-bridge.routes.site'))
         ->and($fixtureStdioHandle)->toBe(config('capell-agent-bridge.local.handle'))
-        ->and(array_column($snapshot, 'key'))->not->toContain(
-            'capell.pages.publish_now',
-            'capell.packages.install',
-            'capell.cache.clear',
-        );
+        ->and(array_column($snapshot, 'key'))->not->toContain('capell.pages.publish_now')
+        ->not->toContain('capell.packages.install')
+        ->not->toContain('capell.cache.clear');
 });
 
 it('serves the frozen catalogue and required schemas over the authenticated local transport', function (): void {
     $fixture = agentBridgeV1Fixture(json_decode(
-        File::get(dirname(__DIR__) . '/Fixtures/mcp-v1-external-client.json'),
+        File::get(__DIR__ . '/../Fixtures/mcp-v1-external-client.json'),
         true,
         flags: JSON_THROW_ON_ERROR,
     ));
@@ -80,7 +79,7 @@ it('serves the frozen catalogue and required schemas over the authenticated loca
     config()->set('capell-agent-bridge.local.token', $token['plainTextToken']);
     expect(is_callable(Mcp::getLocalServer(agentBridgeV1String(config('capell-agent-bridge.local.handle'), 'Local transport handle'))))->toBeTrue();
     $transport = new InMemoryMcpTransport;
-    (new CapellLocalSiteServer($transport))->start();
+    new CapellLocalSiteServer($transport)->start();
     $initialized = $transport->request('initialize', [
         'protocolVersion' => '2025-11-25', 'capabilities' => (object) [],
         'clientInfo' => ['name' => 'Contract client', 'version' => '1.0.0'],
@@ -93,12 +92,13 @@ it('serves the frozen catalogue and required schemas over the authenticated loca
         $name = agentBridgeV1String($tool['name'] ?? null, 'Tool name');
         $required[$name] = ['required' => data_get($tool, 'inputSchema.required', [])];
     }
+
     expect($required)->toEqualCanonicalizing($fixture['tools']);
 });
 
 it('rejects local transport startup without a usable user token', function (): void {
     config()->set('capell-agent-bridge.local.token', '');
-    expect(fn () => (new CapellLocalSiteServer(new InMemoryMcpTransport))->start())
+    expect(fn () => new CapellLocalSiteServer(new InMemoryMcpTransport)->start())
         ->toThrow(AuthorizationException::class);
 });
 

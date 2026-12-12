@@ -14,6 +14,7 @@ use Capell\AgentBridge\Actions\Sites\InspectSiteCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\InspectSiteStructureCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\SearchSitesCapabilityAction;
 use Capell\AgentBridge\Contracts\CapellAgentBridgeCapabilityAction;
+use Capell\AgentBridge\Contracts\McpV1OutputProjector;
 use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
 use Capell\AgentBridge\Data\Capabilities\CreateDraftPageCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\PageAuthoringOptionsCapabilityInputData;
@@ -25,6 +26,7 @@ use Capell\AgentBridge\Data\Capabilities\UpdateDraftPageCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\UploadMediaCapabilityInputData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Data\CapabilityResultData;
+use Capell\AgentBridge\Data\McpV1ReadDefinitionData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
@@ -41,7 +43,7 @@ use Spatie\LaravelData\Data;
  *     scope: string,
  *     action: class-string<CapellAgentBridgeCapabilityAction>,
  *     required_package: string,
- *     policy_ability: null,
+ *     policy_ability: string|null,
  *     input_data_class: class-string<Data>,
  *     output_data_class: class-string<CapabilityResultData>,
  *     risk: CapabilityRiskEnum,
@@ -114,8 +116,90 @@ final class AgentBridgeMcpV1Policy
         }
 
         throw_unless($this->isExactCapability($capability), AuthorizationException::class, $this->deniedMessage());
+        // A contributed read stays closed while its package is uninstalled or a writer shares its action.
+        throw_if(
+            $this->isContributed($capabilityKey)
+                && ($this->nonReadCapabilityUsingAction($registry, $capability->actionClass) !== null
+                    || $registry->visibleFor(CapabilityServerEnum::Site)->doesntContain('key', $capabilityKey)),
+            AuthorizationException::class,
+            $this->deniedMessage(),
+        );
 
         return $capability;
+    }
+
+    /**
+     * Refuses a package definition that could widen what a personal key reaches.
+     * Only built-in capabilities may write; a package may add reads alone.
+     *
+     * @param  list<string>  $alreadyContributed
+     */
+    public function assertContributable(McpV1ReadDefinitionData $definition, array $alreadyContributed = []): void
+    {
+        $key = $definition->key;
+        $builtIn = $this->builtInDefinitions();
+        $builtInActions = array_column($builtIn, 'action');
+
+        $this->refuseContribution(
+            $definition->risk !== CapabilityRiskEnum::Read,
+            $key,
+            sprintf('is [%s] risk; packages may add only read capabilities', $definition->risk->value),
+        );
+        $this->refuseContribution(
+            strlen($key) > 64 || preg_match('/^capell\.[a-z0-9_.]+$/', $key) !== 1,
+            $key,
+            'needs a key of at most 64 characters matching capell.[a-z0-9_.]+',
+        );
+        $this->refuseContribution(
+            preg_match('/^capell\.[a-z0-9_-]+\.read$/', $definition->scope) !== 1,
+            $key,
+            sprintf('uses scope [%s]; packages may use only capell.*.read scopes', $definition->scope),
+        );
+        $this->refuseContribution(
+            array_key_exists($key, $builtIn) || in_array($key, $alreadyContributed, true),
+            $key,
+            'is already in the MCP v1 allowlist',
+        );
+        $this->refuseContribution(
+            ! is_a($definition->action, CapellAgentBridgeCapabilityAction::class, true),
+            $key,
+            sprintf('needs an action implementing [%s]', CapellAgentBridgeCapabilityAction::class),
+        );
+        $this->refuseContribution(
+            array_filter($builtInActions, fn (string $builtInAction): bool => $this->runsAction($definition->action, $builtInAction)) !== [],
+            $key,
+            'reuses a built-in capability action',
+        );
+        $this->refuseContribution(
+            ! is_a($definition->inputDataClass, Data::class, true),
+            $key,
+            sprintf('needs an input data class extending [%s]', Data::class),
+        );
+        $this->refuseContribution(
+            ! is_a($definition->projector, McpV1OutputProjector::class, true),
+            $key,
+            sprintf('needs a projector implementing [%s]', McpV1OutputProjector::class),
+        );
+        $this->refuseContribution(
+            trim($definition->requiredPackage) === '' || trim($definition->auditEvent) === '',
+            $key,
+            'needs a required package and an audit event',
+        );
+    }
+
+    /**
+     * Finds a capability that is not read risk but runs the given action. A read
+     * executes without confirmation, so sharing an action would bypass it.
+     */
+    public function nonReadCapabilityUsingAction(CapellAgentBridgeCapabilityRegistry $registry, string $action): ?string
+    {
+        foreach ($registry->all() as $capability) {
+            if ($capability->risk !== CapabilityRiskEnum::Read && $this->runsAction($action, $capability->actionClass)) {
+                return $capability->key;
+            }
+        }
+
+        return null;
     }
 
     /** @return array<string, mixed> */
@@ -226,6 +310,15 @@ final class AgentBridgeMcpV1Policy
         $this->validateOutputValue($payload, 1, $nodes);
     }
 
+    /**
+     * Class names ignore case and a subclass inherits its parent's execute(),
+     * so either form runs the other action.
+     */
+    private function runsAction(string $action, string $other): bool
+    {
+        return is_a($action, $other, true);
+    }
+
     private function isExactCapability(CapabilityData $capability): bool
     {
         $definition = $this->definitions()[$capability->key] ?? null;
@@ -244,13 +337,72 @@ final class AgentBridgeMcpV1Policy
             && $capability->inputSchema === $definition['input_schema']
             && $capability->outputSchema === $definition['output_schema']
             && $capability->auditEvent === $definition['audit_event']
-            && $capability->public === $definition['public'];
+            && $capability->public === $definition['public']
+            && ! $this->contributedActionIsSharedWithWriter($capability);
+    }
+
+    private function contributedActionIsSharedWithWriter(CapabilityData $capability): bool
+    {
+        if (! $this->isContributed($capability->key) || ! app()->bound(CapellAgentBridgeCapabilityRegistry::class)) {
+            return false;
+        }
+
+        return $this->nonReadCapabilityUsingAction(resolve(CapellAgentBridgeCapabilityRegistry::class), $capability->actionClass) !== null;
+    }
+
+    private function isContributed(string $capabilityKey): bool
+    {
+        return ! array_key_exists($capabilityKey, $this->builtInDefinitions())
+            && array_key_exists($capabilityKey, $this->contributedDefinitions());
+    }
+
+    private function refuseContribution(bool $refused, string $key, string $reason): void
+    {
+        throw_if($refused, InvalidArgumentException::class, sprintf('MCP v1 read capability [%s] %s.', $key, $reason));
+    }
+
+    /**
+     * Built-in definitions come first, so a contributed key can never replace one.
+     *
+     * @return array<string, McpV1CapabilityDefinition>
+     */
+    private function definitions(): array
+    {
+        return $this->builtInDefinitions() + $this->contributedDefinitions();
     }
 
     /**
      * @return array<string, McpV1CapabilityDefinition>
      */
-    private function definitions(): array
+    private function contributedDefinitions(): array
+    {
+        if (! app()->bound(AgentBridgeMcpV1ReadCapabilities::class)) {
+            return [];
+        }
+
+        $definitions = [];
+
+        foreach (resolve(AgentBridgeMcpV1ReadCapabilities::class)->all() as $key => $contributed) {
+            $definitions[$key] = $this->definition(
+                $contributed->scope,
+                $contributed->action,
+                $contributed->inputDataClass,
+                $contributed->inputSchema,
+                $contributed->auditEvent,
+                CapabilityRiskEnum::Read,
+                false,
+                $contributed->requiredPackage,
+                $contributed->policyAbility,
+            );
+        }
+
+        return $definitions;
+    }
+
+    /**
+     * @return array<string, McpV1CapabilityDefinition>
+     */
+    private function builtInDefinitions(): array
     {
         return [
             'capell.sites.search' => $this->readDefinition('capell.sites.read', SearchSitesCapabilityAction::class, SearchSitesCapabilityInputData::class, CapabilitySchemas::searchSitesInput(), 'capell_agent-bridge.sites.search'),
@@ -293,13 +445,13 @@ final class AgentBridgeMcpV1Policy
      * @param  array<string, mixed>  $inputSchema
      * @return McpV1CapabilityDefinition
      */
-    private function definition(string $scope, string $action, string $inputDataClass, array $inputSchema, string $auditEvent, CapabilityRiskEnum $risk, bool $requiresConfirmation): array
+    private function definition(string $scope, string $action, string $inputDataClass, array $inputSchema, string $auditEvent, CapabilityRiskEnum $risk, bool $requiresConfirmation, string $requiredPackage = 'capell-app/core', ?string $policyAbility = null): array
     {
         return [
             'scope' => $scope,
             'action' => $action,
-            'required_package' => 'capell-app/core',
-            'policy_ability' => null,
+            'required_package' => $requiredPackage,
+            'policy_ability' => $policyAbility,
             'input_data_class' => $inputDataClass,
             'output_data_class' => CapabilityResultData::class,
             'risk' => $risk,
@@ -399,10 +551,46 @@ final class AgentBridgeMcpV1Policy
                 'capell.pages.create_draft' => $this->createDraftResult($data),
                 'capell.pages.update_draft' => $this->updateDraftResult($data),
                 'capell.media.upload' => $this->mediaUploadResult($data),
-                default => throw new AuthorizationException($this->deniedMessage()),
+                default => $this->contributedResult($capabilityKey, $data),
             },
             'warnings' => $this->stringItems($result['warnings'] ?? null),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function contributedResult(string $capabilityKey, array $data): array
+    {
+        throw_unless($this->isContributed($capabilityKey), AuthorizationException::class, $this->deniedMessage());
+
+        $projector = resolve(AgentBridgeMcpV1ReadCapabilities::class)->all()[$capabilityKey]->projector;
+        $projected = resolve($projector)->project($data);
+
+        // Objects could serialise fields the projector never meant to expose.
+        $this->assertPlainOutput($projected, 1);
+
+        return $projected;
+    }
+
+    private function assertPlainOutput(mixed $value, int $depth): void
+    {
+        throw_if($depth > self::MAX_PAYLOAD_DEPTH, InvalidArgumentException::class, $this->invalidOutputMessage());
+
+        if (is_array($value)) {
+            foreach ($value as $child) {
+                $this->assertPlainOutput($child, $depth + 1);
+            }
+
+            return;
+        }
+
+        throw_unless(
+            $value === null || is_string($value) || is_int($value) || is_float($value) || is_bool($value),
+            InvalidArgumentException::class,
+            $this->invalidOutputMessage(),
+        );
     }
 
     /**

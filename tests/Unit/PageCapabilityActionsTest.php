@@ -3,8 +3,12 @@
 declare(strict_types=1);
 
 use BezhanSalleh\FilamentShield\FilamentShield;
+use Capell\Admin\Contracts\Agent\AgentAdminTool;
+use Capell\Admin\Data\Agent\AgentAdminToolInvocationData;
+use Capell\Admin\Data\Agent\AgentAdminToolResultData;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
+use Capell\Admin\Support\Agent\AgentAdminToolRegistry;
 use Capell\AgentBridge\Actions\AdminTools\InvokeAdminAgentToolCapabilityAction;
 use Capell\AgentBridge\Actions\AuditAgentBridgeCapabilityAction;
 use Capell\AgentBridge\Actions\CreateAgentBridgeTokenAction;
@@ -31,6 +35,7 @@ use Capell\AgentBridge\Data\CapabilityResultData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
 use Capell\AgentBridge\Exceptions\AgentBridgeMcpV1ConflictException;
+use Capell\AgentBridge\Exceptions\AgentBridgeMcpV1ContentLockedException;
 use Capell\AgentBridge\Exceptions\AgentBridgeRevertRefusedException;
 use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeAuditEntriesRelationManager;
 use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
@@ -42,10 +47,15 @@ use Capell\AgentBridge\Support\AgentBridgePageRevertPoints;
 use Capell\AgentBridge\Support\AgentBridgeTokenSiteRestriction;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
+use Capell\AgentBridge\Tests\Fixtures\NoPublishPagePolicy;
 use Capell\AgentBridge\Tests\Fixtures\SiteAssignedUser;
 use Capell\AgentBridge\Tests\Fixtures\User;
+use Capell\AgentBridge\Tests\TestCase;
 use Capell\AgentBridge\Tools\Site\InspectSiteStateTool;
 use Capell\Core\Actions\Ai\HasUnreviewedAiContentAction;
+use Capell\Core\Actions\ContentLocks\AcquireContentLockAction;
+use Capell\Core\Actions\ContentLocks\ReleaseContentLockAction;
+use Capell\Core\Data\Agent\AgentToolDefinitionData;
 use Capell\Core\Enums\AiDisclosure;
 use Capell\Core\EventSourcing\Aggregates\PageAggregate;
 use Capell\Core\EventSourcing\Enums\PageWorkflowStatus;
@@ -53,9 +63,12 @@ use Capell\Core\EventSourcing\Serializers\PageStateSerializer;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\Models\AiProvenance;
 use Capell\Core\Models\BlockTemplate;
+use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageWorkflowState;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Publishing\PageReviewGuard;
+use Capell\Core\Support\Publishing\PublishAbility;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\InMemoryMcpTransport;
 use Filament\Actions\Testing\TestAction;
@@ -63,7 +76,7 @@ use Filament\Facades\Filament;
 use Filament\Panel;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Gate as AccessGate;
-use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Auth\Access\Authorizable as AuthorizableContract;
 use Illuminate\Contracts\Auth\Authenticatable as AuthenticatableContract;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
@@ -607,6 +620,7 @@ it('lets an MCP client read the themes, layouts, page types and blocks of a site
             'created_at' => now(), 'updated_at' => now(),
         ]);
     }
+
     BlockTemplate::query()->create([
         'key' => 'hero-and-cta',
         'name' => 'Hero and call to action',
@@ -619,7 +633,7 @@ it('lets an MCP client read the themes, layouts, page types and blocks of a site
     $owner = SiteAssignedUser::query()->create(['name' => 'Structure client', 'email' => 'structure-client@example.test', 'password' => 'secret']);
     config()->set('capell-agent-bridge.local.token', CreateAgentBridgeTokenAction::run($owner, 'Structure client', ['*'])['plainTextToken']);
     $transport = new InMemoryMcpTransport;
-    (new CapellLocalSiteServer($transport))->start();
+    new CapellLocalSiteServer($transport)->start();
     $transport->request('initialize', [
         'protocolVersion' => '2025-11-25', 'capabilities' => (object) [],
         'clientInfo' => ['name' => 'Structure client', 'version' => '1.0.0'],
@@ -1095,7 +1109,16 @@ function pageInvocation(
  */
 function pageCapabilityUser(Collection $assignedSiteIds, bool $isGlobalAdmin = false): AuthenticatableContract
 {
-    return new readonly class($assignedSiteIds, $isGlobalAdmin) implements AuthenticatableContract
+    // Writes take the editor's content lock, which belongs to a stored user, as a real token owner is.
+    DB::table('users')->insertOrIgnore([
+        'id' => 1,
+        'name' => 'Page capability user',
+        'email' => 'page-capability-user@example.test',
+        'password' => 'secret',
+    ]);
+
+    // Authorizable like a real User model, so permission checks that ask the user ($user->can()) reach the Gate.
+    return new readonly class($assignedSiteIds, $isGlobalAdmin) implements AuthenticatableContract, AuthorizableContract
     {
         /**
          * @param  Collection<int, int>  $assignedSiteIds
@@ -1152,6 +1175,16 @@ function pageCapabilityUser(Collection $assignedSiteIds, bool $isGlobalAdmin = f
         {
             return 'remember_token';
         }
+
+        /**
+         * @param  iterable<string>|string  $abilities
+         * @param  array<mixed>|mixed  $arguments
+         */
+        #[Override]
+        public function can($abilities, $arguments = []): bool
+        {
+            return Gate::forUser($this)->check($abilities, $arguments);
+        }
     };
 }
 
@@ -1169,7 +1202,7 @@ function agentBridgeRevertablePage(string $name, int $siteId = 1): Page
     return $page->refresh();
 }
 
-function agentBridgeAuditedUpdate(Page $page, string $name, Authenticatable $actor): CapellAgentBridgeAuditEntry
+function agentBridgeAuditedUpdate(Page $page, string $name, AuthenticatableContract $actor): CapellAgentBridgeAuditEntry
 {
     $invocation = pageInvocation([
         'page_id' => $page->getKey(),
@@ -1224,6 +1257,43 @@ it('refuses to undo an assistant edit once someone has changed the page since', 
         ->and($entry->refresh()->reverted_at)->toBeNull();
 });
 
+it('refuses to undo an assistant edit while someone else has the page open in the editor, and keeps it pending', function (): void {
+    $page = agentBridgeRevertablePage('Original name');
+    $owner = SiteAssignedUser::query()->create(['name' => 'Editor', 'email' => 'revert-lock-owner@example.test', 'password' => 'secret']);
+    $colleague = SiteAssignedUser::query()->create(['name' => 'Priya', 'email' => 'revert-lock-colleague@example.test', 'password' => 'secret']);
+    $entry = agentBridgeAuditedUpdate($page, 'Assistant name', $owner);
+    $version = AgentBridgePageRevertPoints::currentVersion($page->refresh());
+    AcquireContentLockAction::run($page, $colleague);
+
+    expect(fn (): CapellAgentBridgeAuditEntry => RevertAgentBridgeAuditEntryAction::run($entry, $owner))
+        ->toThrow(AgentBridgeRevertRefusedException::class, __('capell-agent-bridge::admin.revert_locked', ['name' => 'Priya']))
+        ->and($page->refresh()->name)->toBe('Assistant name')
+        ->and(AgentBridgePageRevertPoints::currentVersion($page))->toBe($version)
+        ->and($entry->refresh()->reverted_at)->toBeNull()
+        ->and($entry->pendingRevertPoint())->not->toBeNull()
+        ->and(CapellAgentBridgeAuditEntry::query()->where('event', 'capell_agent-bridge.capability.reverted')->exists())->toBeFalse();
+
+    // Once they close the page the same undo goes through.
+    ReleaseContentLockAction::run($page, $colleague);
+    RevertAgentBridgeAuditEntryAction::run($entry, $owner);
+
+    expect($page->refresh()->name)->toBe('Original name')
+        ->and($entry->refresh()->reverted_at)->not->toBeNull();
+});
+
+it('undoes an assistant edit while the person undoing it has the page open themselves, and leaves their lock', function (): void {
+    $page = agentBridgeRevertablePage('Original name');
+    $owner = SiteAssignedUser::query()->create(['name' => 'Editor', 'email' => 'revert-own-lock@example.test', 'password' => 'secret']);
+    $entry = agentBridgeAuditedUpdate($page, 'Assistant name', $owner);
+    AcquireContentLockAction::run($page, $owner);
+
+    RevertAgentBridgeAuditEntryAction::run($entry, $owner);
+
+    expect($page->refresh()->name)->toBe('Original name')
+        ->and($entry->refresh()->reverted_at)->not->toBeNull()
+        ->and(ContentLock::query()->sole()->user_id)->toBe($owner->getKey());
+});
+
 it('refuses to undo an assistant edit for someone who cannot reach the page site or roll it back', function (): void {
     $page = agentBridgeRevertablePage('Original name', siteId: 5);
     $editor = pageCapabilityUser(collect([5]));
@@ -1246,6 +1316,51 @@ it('refuses to undo an assistant edit for someone who cannot reach the page site
     expect(fn (): CapellAgentBridgeAuditEntry => RevertAgentBridgeAuditEntryAction::run($entry2, $owner))
         ->toThrow(AgentBridgeRevertRefusedException::class, __('capell-agent-bridge::admin.revert_forbidden'))
         ->and($page2->refresh()->name)->toBe('Assistant second');
+});
+
+it('refuses to undo an assistant edit onto a live page for someone whose changes to it need review', function (): void {
+    // Review is on once an installed package can stage page edits (Publishing Studio binds this handler).
+    app()->instance(PageReviewGuard::HANDLER, new class
+    {
+        public function stageForReview(): bool
+        {
+            return true;
+        }
+    });
+
+    $page = agentBridgeRevertablePage('Original name');
+    $editor = SiteAssignedUser::query()->create(['name' => 'Editor', 'email' => 'revert-review@example.test', 'password' => 'secret']);
+    $entry = agentBridgeAuditedUpdate($page, 'Assistant name', $editor);
+
+    // The page went live by a route that records no new version, so the version check still passes; the
+    // version being restored is the draft one, and restoring it would take the page off the web.
+    DB::table('pages')->where('id', $page->getKey())->update(['visible_from' => now()->subDay()]);
+
+    // Everything but publishing is allowed: site access, update and the rollback permission.
+    $gate = new AccessGate(app(), static fn (): mixed => null);
+    $gate->policy(Page::class, NoPublishPagePolicy::class);
+    $gate->before(static fn (mixed $user, string $ability): ?bool => $ability === PublishAbility::ABILITY ? null : true);
+    Gate::swap($gate);
+
+    expect(RevertAgentBridgeAuditEntryAction::allows($entry, $editor))->toBeFalse()
+        ->and(fn (): CapellAgentBridgeAuditEntry => RevertAgentBridgeAuditEntryAction::run($entry, $editor))
+        ->toThrow(AgentBridgeRevertRefusedException::class, __('capell-agent-bridge::admin.revert_needs_review'))
+        ->and($page->refresh()->name)->toBe('Assistant name')
+        ->and(PublishSentinel::isDraftValue($page->visible_from))->toBeFalse()
+        ->and($entry->refresh()->reverted_at)->toBeNull();
+
+    // Guard the setup: the page really is live now, so the refusal above is the review rule, not a draft page.
+    expect($page->publishVisibilityState()->value)->toBe('published');
+
+    // Someone who may publish the page can still undo the change.
+    $gate = new AccessGate(app(), static fn (): mixed => null);
+    $gate->before(static fn (): bool => true);
+    Gate::swap($gate);
+
+    RevertAgentBridgeAuditEntryAction::run($entry, $editor);
+
+    expect($page->refresh()->name)->toBe('Original name')
+        ->and($entry->refresh()->reverted_at)->not->toBeNull();
 });
 
 it('undoes an assistant page creation by deleting the untouched draft, and refuses once it has changed', function (): void {
@@ -1499,6 +1614,7 @@ it('registers the Core Admin read tools and the draft save on the free Agent Bri
 it('reads Core Admin blueprints through the capability for a site the user can reach', function (): void {
     config()->set('filament-shield.permissions.separator', ':');
     config()->set('filament-shield.permissions.case', 'pascal');
+
     app()->singleton('filament-shield', static fn (): FilamentShield => new FilamentShield);
     createAgentBridgePageCapabilityTables();
     $siteId = createAgentBridgeCapabilitySite('Admin tool site', 1);
@@ -1529,6 +1645,7 @@ it('refuses a Core Admin tool without a user, outside the user sites, or install
 
     $owner = User::query()->create(['name' => 'Admin tool owner', 'email' => 'admin-tool-owner@example.test', 'password' => 'secret']);
     $owner->globalAdmin = true;
+
     $token = CreateAgentBridgeTokenAction::run($owner, 'Site one only', ['*'], null, null, [1])['token'];
     $settings = pageInvocation(['site_id' => 1, 'group' => 'general', 'values' => []], capabilityKey: 'capell.admin.settings.write');
 
@@ -1640,4 +1757,172 @@ it('records the fields of an agent-created draft and the fields an agent chose f
             'title' => 'capell.pages.clone',
         ])
         ->and(HasUnreviewedAiContentAction::run(findAgentBridgeCapabilityPage($cloned->data['page_id'])))->toBeTrue();
+});
+
+/**
+ * Runs an MCP v1 site capability through the HTTP route as the token's owner.
+ *
+ * @param  array<string, mixed>  $arguments
+ * @return array<string, mixed>
+ */
+function agentBridgeLockedPageCall(TestCase $test, string $plainTextToken, string $tool, array $arguments): array
+{
+    $response = $test->withHeaders([
+        'Authorization' => 'Bearer ' . $plainTextToken,
+        'Accept' => 'application/json, text/event-stream',
+    ])->postJson('/agent-bridge/capell', [
+        'jsonrpc' => '2.0',
+        'id' => 1,
+        'method' => 'tools/call',
+        'params' => ['name' => $tool, 'arguments' => $arguments],
+    ])->assertOk();
+
+    return agentBridgeCapabilityArray($response->json('result.structuredContent'));
+}
+
+/** @return array{0: Page, 1: SiteAssignedUser, 2: SiteAssignedUser, 3: string} */
+function agentBridgeContentLockScene(): array
+{
+    // These tests are about the editor lock, so the token confirms without a separate human approval.
+    config()->set('capell-agent-bridge.human_approval_risks', []);
+    $page = agentBridgeRevertablePage('Human draft');
+    $owner = SiteAssignedUser::query()->create(['name' => 'Agent owner', 'email' => 'lock-owner@example.test', 'password' => 'secret']);
+    $editor = SiteAssignedUser::query()->create(['name' => 'Human editor', 'email' => 'lock-editor@example.test', 'password' => 'secret']);
+    $token = CreateAgentBridgeTokenAction::run($owner, 'Lock client', ['*'])['plainTextToken'];
+
+    return [$page, $owner, $editor, $token];
+}
+
+/**
+ * @param  array<string, mixed>  $payload
+ * @return array<string, mixed>
+ */
+function agentBridgeLockedPagePreview(TestCase $test, string $token, array $payload): array
+{
+    return agentBridgeLockedPageCall($test, $token, 'capell-site-run-capability', [
+        'capability' => 'capell.pages.update_draft',
+        'payload' => $payload,
+    ]);
+}
+
+/**
+ * @param  array<string, mixed>  $preview
+ * @param  array<string, mixed>  $payload
+ * @return array<string, mixed>
+ */
+function agentBridgeLockedPageConfirm(TestCase $test, string $token, array $preview, array $payload): array
+{
+    return agentBridgeLockedPageCall($test, $token, 'capell-site-confirm-capability', [
+        'confirmationToken' => agentBridgeCapabilityString($preview['confirmationToken'] ?? null),
+        'payload' => $payload,
+    ]);
+}
+
+it('refuses an agent page edit while someone else holds the editor lock, at preview and at confirm', function (): void {
+    [$page, , $editor, $token] = agentBridgeContentLockScene();
+    $payload = ['page_id' => $page->getKey(), 'expected_revision' => agentBridgeDraftRevision($page), 'name' => 'Agent overwrite'];
+    $refusal = [
+        'ok' => false,
+        'error' => ['code' => 'conflict', 'message' => __('capell-agent-bridge::messages.mcp_v1.errors.content_locked')],
+    ];
+
+    // The editor opens the page after the agent previewed: the confirm must not overwrite their work.
+    $preview = agentBridgeLockedPagePreview($this, $token, $payload);
+    AcquireContentLockAction::run($page, $editor);
+
+    expect($preview)->toHaveKey('confirmationToken')
+        ->and(agentBridgeLockedPageConfirm($this, $token, $preview, $payload))->toBe($refusal)
+        ->and(agentBridgeLockedPagePreview($this, $token, $payload))->toBe($refusal)
+        ->and($page->refresh()->name)->toBe('Human draft')
+        ->and(ContentLock::query()->sole()->user_id)->toBe($editor->getKey());
+});
+
+it("lets an agent edit a page once the other editor's lock has expired, and gives the lock back", function (): void {
+    [$page, , $editor, $token] = agentBridgeContentLockScene();
+    AcquireContentLockAction::run($page, $editor);
+    $this->travel(ContentLock::DEFAULT_TTL_MINUTES + 1)->minutes();
+    $payload = ['page_id' => $page->getKey(), 'expected_revision' => agentBridgeDraftRevision($page), 'name' => 'Agent edit'];
+
+    $result = agentBridgeLockedPageConfirm($this, $token, agentBridgeLockedPagePreview($this, $token, $payload), $payload);
+
+    expect($result['ok'] ?? null)->toBeTrue()
+        ->and($page->refresh()->name)->toBe('Agent edit')
+        ->and(ContentLock::query()->count())->toBe(0);
+});
+
+it("lets an agent edit a page its own owner has open, and leaves the owner's lock in place", function (): void {
+    [$page, $owner, , $token] = agentBridgeContentLockScene();
+    AcquireContentLockAction::run($page, $owner);
+    $payload = ['page_id' => $page->getKey(), 'expected_revision' => agentBridgeDraftRevision($page), 'name' => 'Owner agent edit'];
+
+    $result = agentBridgeLockedPageConfirm($this, $token, agentBridgeLockedPagePreview($this, $token, $payload), $payload);
+
+    expect($result['ok'] ?? null)->toBeTrue()
+        ->and($page->refresh()->name)->toBe('Owner agent edit')
+        ->and(ContentLock::query()->sole()->user_id)->toBe($owner->getKey());
+});
+
+/**
+ * Stands in for Admin's page draft save, recording what it saw when it ran.
+ *
+ * @param  ArrayObject<int, int>  $locksSeenOnWrite
+ */
+function agentBridgeRecordingPageDraftTool(ArrayObject $locksSeenOnWrite): AgentAdminTool
+{
+    return new readonly class($locksSeenOnWrite) implements AgentAdminTool
+    {
+        /** @param  ArrayObject<int, int>  $locksSeenOnWrite */
+        public function __construct(private ArrayObject $locksSeenOnWrite) {}
+
+        public function definition(): AgentToolDefinitionData
+        {
+            // The registry accepts a replacement only with the real tool's definition.
+            return (new AgentAdminToolRegistry)->tool('admin.page.draft.save')->definition();
+        }
+
+        public function isAvailable(AgentAdminToolInvocationData $invocation): bool
+        {
+            return true;
+        }
+
+        public function authorize(AgentAdminToolInvocationData $invocation): void {}
+
+        public function preview(AgentAdminToolInvocationData $invocation): AgentAdminToolResultData
+        {
+            return new AgentAdminToolResultData(ok: true, mode: 'preview', tool: 'admin.page.draft.save');
+        }
+
+        public function execute(AgentAdminToolInvocationData $invocation): AgentAdminToolResultData
+        {
+            $this->locksSeenOnWrite->append(agentBridgeInteger(ContentLock::query()->value('user_id')));
+
+            return new AgentAdminToolResultData(ok: true, mode: 'executed', tool: 'admin.page.draft.save');
+        }
+    };
+}
+
+it('refuses an Admin page tool while someone else holds the editor lock, and holds the lock while it writes', function (): void {
+    $page = createAgentBridgeCapabilityPage();
+    $actor = pageCapabilityUser(collect([1]));
+    $editor = SiteAssignedUser::query()->create(['name' => 'Human editor', 'email' => 'admin-tool-editor@example.test', 'password' => 'secret']);
+    /** @var ArrayObject<int, int> $locksSeenOnWrite */
+    $locksSeenOnWrite = new ArrayObject;
+    app()->instance(AgentAdminToolRegistry::class, (new AgentAdminToolRegistry)->register(agentBridgeRecordingPageDraftTool($locksSeenOnWrite)));
+    $invocation = pageInvocation(['site_id' => 1, 'page_id' => $page->getKey()], $actor, 'capell.admin.page_draft.save');
+    $action = resolve(InvokeAdminAgentToolCapabilityAction::class);
+
+    $lock = AcquireContentLockAction::run($page, $editor);
+
+    $looseIdInvocation = pageInvocation(['site_id' => 1, 'page_id' => agentBridgeInteger($page->getKey()) . '.0'], $actor, 'capell.admin.page_draft.save');
+
+    expect(fn (): CapabilityResultData => $action->preview($invocation))->toThrow(AgentBridgeMcpV1ContentLockedException::class)
+        ->and(fn (): CapabilityResultData => $action->execute($invocation))->toThrow(AgentBridgeMcpV1ContentLockedException::class)
+        ->and(fn (): CapabilityResultData => $action->execute($looseIdInvocation))->toThrow(AgentBridgeMcpV1ContentLockedException::class)
+        ->and($locksSeenOnWrite->getArrayCopy())->toBe([]);
+
+    $lock->delete();
+
+    expect($action->execute($invocation)->ok)->toBeTrue()
+        ->and($locksSeenOnWrite->getArrayCopy())->toBe([1])
+        ->and(ContentLock::query()->count())->toBe(0);
 });
