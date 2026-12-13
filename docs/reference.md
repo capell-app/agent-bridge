@@ -112,12 +112,15 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 - `SearchPackagesCapabilityAction`
 - `ApplyPageRollbackCapabilityAction`
 - `ClonePageCapabilityAction`
+- `ComparePageVersionsCapabilityAction`
 - `CreateDraftPageCapabilityAction`
 - `DisablePageCapabilityAction`
 - `InspectPageCapabilityAction`
 - `InspectPagePublishingReadinessCapabilityAction`
 - `ListPageAuthoringOptionsCapabilityAction`
+- `ListPageVersionsCapabilityAction`
 - `OpenPageEditorCapabilityAction`
+- `PreviewPageRollbackCapabilityAction`
 - `SearchPagesCapabilityAction`
 - `TransitionPagePublicationCapabilityAction`
 - `UpdateDraftPageCapabilityAction`
@@ -145,6 +148,7 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 - `AuthenticatedAgentBridgeClientData`
 - `ClearCacheCapabilityInputData`
 - `ClonePageCapabilityInputData`
+- `ComparePageVersionsCapabilityInputData`
 - `CreateDraftPageCapabilityInputData`
 - `InstallPackageCapabilityInputData`
 - `PackageReferenceCapabilityInputData`
@@ -152,6 +156,8 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 - `PageIdCapabilityInputData`
 - `PageReferenceCapabilityInputData`
 - `PageRollbackCapabilityInputData`
+- `PageVersionsCapabilityInputData`
+- `PreviewPageRollbackCapabilityInputData`
 - `SearchPackagesCapabilityInputData`
 - `SearchPagesCapabilityInputData`
 - `SearchSitesCapabilityInputData`

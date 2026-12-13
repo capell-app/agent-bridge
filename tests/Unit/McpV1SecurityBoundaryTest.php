@@ -39,6 +39,11 @@ it('exposes only the frozen draft-only mcp v1 allowlist', function (): void {
         ->and($policy->allows('capell.pages.create_draft'))->toBeTrue()
         ->and($policy->allows('capell.pages.update_draft'))->toBeTrue()
         ->and($policy->allows('capell.media.upload'))->toBeTrue()
+        // Page history is read only: listing, comparing and checking a restore change nothing.
+        ->and($policy->allows('capell.pages.versions'))->toBeTrue()
+        ->and($policy->allows('capell.pages.compare_versions'))->toBeTrue()
+        ->and($policy->allows('capell.pages.preview_rollback'))->toBeTrue()
+        ->and($policy->allows('capell.pages.rollback'))->toBeFalse()
         ->and($policy->allows('capell.pages.publish_now'))->toBeFalse()
         ->and($policy->allows('capell.packages.install'))->toBeFalse()
         ->and($policy->allows('capell.cache.clear'))->toBeFalse()

@@ -14,12 +14,15 @@ use Capell\AgentBridge\Actions\AuditAgentBridgeCapabilityAction;
 use Capell\AgentBridge\Actions\CreateAgentBridgeTokenAction;
 use Capell\AgentBridge\Actions\Media\UploadMediaCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\ClonePageCapabilityAction;
+use Capell\AgentBridge\Actions\Pages\ComparePageVersionsCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\CreateDraftPageCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\DisablePageCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\InspectPageCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\InspectPagePublishingReadinessCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\ListPageAuthoringOptionsCapabilityAction;
+use Capell\AgentBridge\Actions\Pages\ListPageVersionsCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\OpenPageEditorCapabilityAction;
+use Capell\AgentBridge\Actions\Pages\PreviewPageRollbackCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\SearchPagesCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\TransitionPagePublicationCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\UpdateDraftPageCapabilityAction;
@@ -1509,6 +1512,12 @@ it('offers Undo change on the user page audit entries only while the change can 
 it('keeps every MCP v1 capability inside a token site limit, so a capability without one cannot join the list unnoticed', function (): void {
     $page = createAgentBridgeCapabilityPage(siteId: 1);
     createAgentBridgeCapabilityPage(siteId: 2);
+    // Two saved versions, so the page history cases have an earlier version to read.
+    config()->set('activitylog', require dirname(__DIR__, 4) . '/vendor/spatie/laravel-activitylog/config/activitylog.php');
+    resolve(EventSourcedRegistry::class)->register(Page::class, PageAggregate::class, PageStateSerializer::class);
+    $page->forceFill(['name' => 'Agent Page 1 earlier'])->save();
+    $page->forceFill(['name' => 'Agent Page 1'])->save();
+    expect(AgentBridgePageRevertPoints::currentVersion($page))->toBeGreaterThanOrEqual(2);
     $blueprintId = agentBridgeInteger($page->blueprint_id);
     $layoutId = agentBridgeInteger($page->layout_id);
     $owner = User::query()->create(['name' => 'Limited owner', 'email' => 'limited-owner@example.test', 'password' => 'secret']);
@@ -1526,6 +1535,9 @@ it('keeps every MCP v1 capability inside a token site limit, so a capability wit
         'capell.pages.search' => [SearchPagesCapabilityAction::class, 'execute', ['query' => 'Agent Page 1'], ['matches', 'Agent Page 1']],
         'capell.pages.inspect' => [InspectPageCapabilityAction::class, 'execute', ['page_id' => $page->getKey()], null],
         'capell.pages.authoring_options' => [ListPageAuthoringOptionsCapabilityAction::class, 'execute', ['site_id' => 1], null],
+        'capell.pages.versions' => [ListPageVersionsCapabilityAction::class, 'execute', ['page_id' => $page->getKey()], null],
+        'capell.pages.compare_versions' => [ComparePageVersionsCapabilityAction::class, 'execute', ['page_id' => $page->getKey(), 'from' => 1], null],
+        'capell.pages.preview_rollback' => [PreviewPageRollbackCapabilityAction::class, 'execute', ['page_id' => $page->getKey(), 'to_version' => 1], null],
         'capell.pages.create_draft' => [CreateDraftPageCapabilityAction::class, 'preview', ['name' => 'Limited draft', 'site_id' => 1, 'blueprint_id' => $blueprintId, 'layout_id' => $layoutId], null],
         'capell.pages.update_draft' => [UpdateDraftPageCapabilityAction::class, 'preview', ['page_id' => $page->getKey(), 'expected_revision' => agentBridgeDraftRevision($page), 'name' => 'Limited update'], null],
         'capell.media.upload' => [UploadMediaCapabilityAction::class, 'preview', ['site_id' => 1, 'idempotency_key' => (string) Str::uuid(), 'file_name' => 'pixel.png', 'content_base64' => 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='], null],

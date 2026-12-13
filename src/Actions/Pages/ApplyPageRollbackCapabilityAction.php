@@ -179,27 +179,9 @@ final class ApplyPageRollbackCapabilityAction implements CapellAgentBridgeCapabi
             ]);
         }
 
-        $this->authorizeSiteOf($preview->targetState, $user);
+        AgentBridgePageAccess::authorizeRollbackTarget($user, $preview->targetState);
 
         return $preview;
-    }
-
-    /**
-     * The earlier version must not move the page onto a site the person cannot reach.
-     *
-     * @param  array<string, mixed>  $targetState
-     */
-    private function authorizeSiteOf(array $targetState, ?Authenticatable $user): void
-    {
-        $siteId = data_get($targetState, 'attributes.site_id');
-
-        try {
-            if (is_int($siteId)) {
-                AgentBridgePageAccess::authorizeSite($user, $siteId, 'version');
-            }
-        } catch (ValidationException) {
-            throw new AuthorizationException((string) __('capell-agent-bridge::admin.page_rollback_forbidden'));
-        }
     }
 
     /**

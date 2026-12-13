@@ -5,7 +5,7 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "56c595d02934f8004d225ace8f2dacfe3ee499fb",
+                "commit": "6d864441d74156538f0141e9e51389e4b80b5b95",
                 "providers": {
                     "Providers/AgentBridgeServiceProvider.php": "4a77edda172bef70db31716ca7e4fc26e0d1157f02d99dbecbd8be1b9e8402fb",
                     "Providers/MigrationMetadataServiceProvider.php": "cb8b48ff8d8633c2882108fb68fa2dfde3de69421f0c84bed0cd4f4fbf3e0f38"
@@ -1159,6 +1159,110 @@
                                     "supportsPreview": true
                                 }
                             ],
+                            "capell.pages.compare_versions": [
+                                "Capell\\AgentBridge\\Data\\CapabilityData",
+                                {
+                                    "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\ComparePageVersionsCapabilityAction",
+                                    "auditEvent": "capell_agent-bridge.pages.compare_versions",
+                                    "category": "pages",
+                                    "commandPatterns": [],
+                                    "description": "Compare two saved versions of an allowed page and list each readable field that differs, with its value in both: the name, titles, slugs, content, public URLs and properties visible to assistants. Long values are cut to their first 2 KB.",
+                                    "discoveryPriority": 58,
+                                    "examples": [
+                                        "Show what changed on the About page between version 2 and the current version."
+                                    ],
+                                    "inputDataClass": "Capell\\AgentBridge\\Data\\Capabilities\\ComparePageVersionsCapabilityInputData",
+                                    "inputSchema": {
+                                        "additionalProperties": false,
+                                        "anyOf": [
+                                            {
+                                                "required": ["page"]
+                                            },
+                                            {
+                                                "required": ["page_id"]
+                                            }
+                                        ],
+                                        "properties": {
+                                            "from": {
+                                                "description": "The version to compare from, as listed by capell.pages.versions. It must be earlier than to.",
+                                                "minimum": 1,
+                                                "type": "integer"
+                                            },
+                                            "page": {
+                                                "description": "Page name, translated title, slug, URL, or ID.",
+                                                "type": [
+                                                    "string",
+                                                    "integer",
+                                                    "null"
+                                                ]
+                                            },
+                                            "page_id": {
+                                                "type": ["integer", "null"]
+                                            },
+                                            "site": {
+                                                "description": "Optional site name, domain, or ID used to disambiguate the page.",
+                                                "type": [
+                                                    "string",
+                                                    "integer",
+                                                    "null"
+                                                ]
+                                            },
+                                            "site_id": {
+                                                "type": ["integer", "null"]
+                                            },
+                                            "to": {
+                                                "description": "The version to compare to. Defaults to the current version.",
+                                                "minimum": 1,
+                                                "type": ["integer", "null"]
+                                            }
+                                        },
+                                        "required": ["from"],
+                                        "type": "object"
+                                    },
+                                    "intents": [
+                                        "compare page versions",
+                                        "what changed on this page",
+                                        "show differences between versions"
+                                    ],
+                                    "key": "capell.pages.compare_versions",
+                                    "name": "Compare page versions",
+                                    "outputDataClass": "Capell\\AgentBridge\\Data\\CapabilityResultData",
+                                    "outputSchema": {
+                                        "properties": {
+                                            "data": {
+                                                "type": "object"
+                                            },
+                                            "message": {
+                                                "type": "string"
+                                            },
+                                            "ok": {
+                                                "type": "boolean"
+                                            },
+                                            "warnings": {
+                                                "items": {
+                                                    "type": "string"
+                                                },
+                                                "type": "array"
+                                            }
+                                        },
+                                        "required": [
+                                            "ok",
+                                            "message",
+                                            "data",
+                                            "warnings"
+                                        ],
+                                        "type": "object"
+                                    },
+                                    "policyAbility": null,
+                                    "public": false,
+                                    "requiredPackage": "capell-app/core",
+                                    "requiresConfirmation": false,
+                                    "risk": "read",
+                                    "scope": "capell.pages.read",
+                                    "server": "site",
+                                    "supportsPreview": true
+                                }
+                            ],
                             "capell.pages.create_draft": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
@@ -1647,6 +1751,105 @@
                                     "supportsPreview": true
                                 }
                             ],
+                            "capell.pages.preview_rollback": [
+                                "Capell\\AgentBridge\\Data\\CapabilityData",
+                                {
+                                    "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\PreviewPageRollbackCapabilityAction",
+                                    "auditEvent": "capell_agent-bridge.pages.preview_rollback",
+                                    "category": "pages",
+                                    "commandPatterns": [],
+                                    "description": "Check what restoring an allowed page to an earlier version would change and what would stop it, so a person can run the restore from the page history. Nothing is changed.",
+                                    "discoveryPriority": 56,
+                                    "examples": [
+                                        "Check whether the About page can be restored to version 3, without restoring it."
+                                    ],
+                                    "inputDataClass": "Capell\\AgentBridge\\Data\\Capabilities\\PreviewPageRollbackCapabilityInputData",
+                                    "inputSchema": {
+                                        "additionalProperties": false,
+                                        "anyOf": [
+                                            {
+                                                "required": ["page"]
+                                            },
+                                            {
+                                                "required": ["page_id"]
+                                            }
+                                        ],
+                                        "properties": {
+                                            "page": {
+                                                "description": "Page name, translated title, slug, URL, or ID.",
+                                                "type": [
+                                                    "string",
+                                                    "integer",
+                                                    "null"
+                                                ]
+                                            },
+                                            "page_id": {
+                                                "type": ["integer", "null"]
+                                            },
+                                            "site": {
+                                                "description": "Optional site name, domain, or ID used to disambiguate the page.",
+                                                "type": [
+                                                    "string",
+                                                    "integer",
+                                                    "null"
+                                                ]
+                                            },
+                                            "site_id": {
+                                                "type": ["integer", "null"]
+                                            },
+                                            "to_version": {
+                                                "description": "The earlier version a person might restore the page to, as listed by capell.pages.versions.",
+                                                "minimum": 1,
+                                                "type": "integer"
+                                            }
+                                        },
+                                        "required": ["to_version"],
+                                        "type": "object"
+                                    },
+                                    "intents": [
+                                        "check a page restore",
+                                        "can this page be restored",
+                                        "preview restoring a version"
+                                    ],
+                                    "key": "capell.pages.preview_rollback",
+                                    "name": "Check a page restore",
+                                    "outputDataClass": "Capell\\AgentBridge\\Data\\CapabilityResultData",
+                                    "outputSchema": {
+                                        "properties": {
+                                            "data": {
+                                                "type": "object"
+                                            },
+                                            "message": {
+                                                "type": "string"
+                                            },
+                                            "ok": {
+                                                "type": "boolean"
+                                            },
+                                            "warnings": {
+                                                "items": {
+                                                    "type": "string"
+                                                },
+                                                "type": "array"
+                                            }
+                                        },
+                                        "required": [
+                                            "ok",
+                                            "message",
+                                            "data",
+                                            "warnings"
+                                        ],
+                                        "type": "object"
+                                    },
+                                    "policyAbility": null,
+                                    "public": false,
+                                    "requiredPackage": "capell-app/core",
+                                    "requiresConfirmation": false,
+                                    "risk": "read",
+                                    "scope": "capell.pages.read",
+                                    "server": "site",
+                                    "supportsPreview": true
+                                }
+                            ],
                             "capell.pages.search": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
@@ -1922,6 +2125,107 @@
                                     "requiresConfirmation": true,
                                     "risk": "high",
                                     "scope": "capell.pages.write",
+                                    "server": "site",
+                                    "supportsPreview": true
+                                }
+                            ],
+                            "capell.pages.versions": [
+                                "Capell\\AgentBridge\\Data\\CapabilityData",
+                                {
+                                    "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\ListPageVersionsCapabilityAction",
+                                    "auditEvent": "capell_agent-bridge.pages.versions",
+                                    "category": "pages",
+                                    "commandPatterns": [],
+                                    "description": "List the saved versions of an allowed page, newest first, with when each was saved, where it came from, who saved it, and which version is current and which is live.",
+                                    "discoveryPriority": 60,
+                                    "examples": [
+                                        "List the saved versions of the About page and who saved each one."
+                                    ],
+                                    "inputDataClass": "Capell\\AgentBridge\\Data\\Capabilities\\PageVersionsCapabilityInputData",
+                                    "inputSchema": {
+                                        "additionalProperties": false,
+                                        "anyOf": [
+                                            {
+                                                "required": ["page"]
+                                            },
+                                            {
+                                                "required": ["page_id"]
+                                            }
+                                        ],
+                                        "properties": {
+                                            "limit": {
+                                                "default": 20,
+                                                "description": "How many versions to list, newest first.",
+                                                "maximum": 100,
+                                                "minimum": 1,
+                                                "type": "integer"
+                                            },
+                                            "page": {
+                                                "description": "Page name, translated title, slug, URL, or ID.",
+                                                "type": [
+                                                    "string",
+                                                    "integer",
+                                                    "null"
+                                                ]
+                                            },
+                                            "page_id": {
+                                                "type": ["integer", "null"]
+                                            },
+                                            "site": {
+                                                "description": "Optional site name, domain, or ID used to disambiguate the page.",
+                                                "type": [
+                                                    "string",
+                                                    "integer",
+                                                    "null"
+                                                ]
+                                            },
+                                            "site_id": {
+                                                "type": ["integer", "null"]
+                                            }
+                                        },
+                                        "type": "object"
+                                    },
+                                    "intents": [
+                                        "list page versions",
+                                        "show page history",
+                                        "who changed this page",
+                                        "when was this page saved"
+                                    ],
+                                    "key": "capell.pages.versions",
+                                    "name": "List page versions",
+                                    "outputDataClass": "Capell\\AgentBridge\\Data\\CapabilityResultData",
+                                    "outputSchema": {
+                                        "properties": {
+                                            "data": {
+                                                "type": "object"
+                                            },
+                                            "message": {
+                                                "type": "string"
+                                            },
+                                            "ok": {
+                                                "type": "boolean"
+                                            },
+                                            "warnings": {
+                                                "items": {
+                                                    "type": "string"
+                                                },
+                                                "type": "array"
+                                            }
+                                        },
+                                        "required": [
+                                            "ok",
+                                            "message",
+                                            "data",
+                                            "warnings"
+                                        ],
+                                        "type": "object"
+                                    },
+                                    "policyAbility": null,
+                                    "public": false,
+                                    "requiredPackage": "capell-app/core",
+                                    "requiresConfirmation": false,
+                                    "risk": "read",
+                                    "scope": "capell.pages.read",
                                     "server": "site",
                                     "supportsPreview": true
                                 }

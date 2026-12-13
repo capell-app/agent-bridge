@@ -7,6 +7,7 @@ namespace Capell\AgentBridge\Support;
 use Capell\Admin\Support\SiteScope;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
@@ -30,6 +31,25 @@ final class AgentBridgePageAccess
         throw ValidationException::withMessages([
             $field => __('capell-agent-bridge::admin.capability_site_forbidden'),
         ]);
+    }
+
+    /**
+     * Refuses restoring a page to a saved state that would put it on a site the person or
+     * the running token cannot reach, so a restore never moves a page out of their reach.
+     *
+     * @param  array<string, mixed>  $targetState  the page state the restore would write
+     */
+    public static function authorizeRollbackTarget(?Authenticatable $user, array $targetState): void
+    {
+        $siteId = data_get($targetState, 'attributes.site_id');
+
+        try {
+            if (is_int($siteId)) {
+                self::authorizeSite($user, $siteId, 'version');
+            }
+        } catch (ValidationException) {
+            throw new AuthorizationException((string) __('capell-agent-bridge::admin.page_rollback_forbidden'));
+        }
     }
 
     /**

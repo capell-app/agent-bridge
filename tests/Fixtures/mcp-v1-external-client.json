@@ -45,6 +45,30 @@
             "outputSchemaSha256": "4f544d83ac9969067ff6a26ed2b0506c3be5fa773a3306c810830575101680b8"
         },
         {
+            "key": "capell.pages.versions",
+            "scope": "capell.pages.read",
+            "risk": "read",
+            "requiresConfirmation": false,
+            "inputSchemaSha256": "5c89ed9cd7c6fbfcb851736f6ab0ac5924fb5669dd85bc0c019d6a6d0213cc9c",
+            "outputSchemaSha256": "4f544d83ac9969067ff6a26ed2b0506c3be5fa773a3306c810830575101680b8"
+        },
+        {
+            "key": "capell.pages.compare_versions",
+            "scope": "capell.pages.read",
+            "risk": "read",
+            "requiresConfirmation": false,
+            "inputSchemaSha256": "9d032b316bfb42e9698fa10e92a09d52c68a508d25eb657f39b428a40ec97c89",
+            "outputSchemaSha256": "4f544d83ac9969067ff6a26ed2b0506c3be5fa773a3306c810830575101680b8"
+        },
+        {
+            "key": "capell.pages.preview_rollback",
+            "scope": "capell.pages.read",
+            "risk": "read",
+            "requiresConfirmation": false,
+            "inputSchemaSha256": "faae7d31e9072ef949e923b058e7d80924a575214520254749960bdddf55184f",
+            "outputSchemaSha256": "4f544d83ac9969067ff6a26ed2b0506c3be5fa773a3306c810830575101680b8"
+        },
+        {
             "key": "capell.pages.create_draft",
             "scope": "capell.pages.write",
             "risk": "high",

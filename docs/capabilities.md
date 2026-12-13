@@ -27,6 +27,22 @@ Capability results carry the same `contentTrust` block. Its `untrustedFields` na
 
 The read-only knowledge server also exposes `capell://agent-bridge/capabilities`, a capability catalogue for operators and reviewers. It lists each registered capability with its scope, server visibility, risk, preview support, confirmation requirement, required package, and policy ability. Use it as the governance inventory when reviewing token scopes or deciding whether a capability should be available to an agent client.
 
+## Page History Reads
+
+Three reads let an assistant work with a page's saved versions so it can propose a restore that a person then runs from Page History. They use the `capell.pages.read` scope, need no confirmation, change nothing, and find the page as `capell.pages.inspect` does, so the page view permission and the token's site limit apply.
+
+| Capability                      | Input                                                                                | Returns                                                                                                                                                                                                                                                                             |
+| ------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `capell.pages.versions`         | the page, and `limit` (1 to 100, default 20; a larger limit is refused)              | each version newest first: `version`, `recorded_at`, `source` (`edit`, `rollback`, `import` or `publish`), `editor` (the name of the person who saved it, or null), `is_current` and `is_live`, with `has_more` when there are more                                                 |
+| `capell.pages.compare_versions` | the page, `from`, and `to` (defaults to the current version; `from` must be earlier) | each readable field that differs as `path` (such as `translations.en.title`), `change` (`added`, `removed` or `modified`), `before`, `after` and `truncated`. Values are plain text and a string over 2 KB is cut to its first 2 KB. At most 50 changes are listed, with `has_more` |
+| `capell.pages.preview_rollback` | the page and `to_version`, which must be earlier than the current version            | `blocked`, the readable fields that would change (`path`, `label` and `change`, without values), and the `blocking_issues` and `warnings` with their `code`, `message` and `path`, such as `page_url_conflict` when another page now uses a URL the version had                     |
+
+The readable fields are the ones `capell.pages.inspect` shows: the page name, each translation's title, slug and content (paths such as `translations.en.title`), the public URL paths (`urls.en`: enabled URLs that are not redirects), and the values of properties that are visible to assistants (`properties.product.tagline`). Everything else in a saved version is left out, including properties hidden from assistants, URL notes and hit counts, redirect targets, disabled URLs, layout and editor settings. A field Core adds to saved versions later stays hidden until Agent Bridge lists it. A change to a field that is left out is not reported, so a restore check can list no changes while the restore would still change something; Page History shows every change. A restore check names a URL conflict only when the URL is public, and describes any other check in general terms.
+
+A version the page does not have is refused as an invalid request. `capell.pages.preview_rollback` also refuses a version that would put the page on a site the person or the token cannot reach. Restoring is not one of these reads: `capell.pages.rollback` is an Agent Bridge Pro capability that only a signed-in person can run from the admin, and a token cannot call it.
+
+Known limit: the reads check the site the page is on now. If a page was saved on another site and then moved, the versions saved on the earlier site are readable by a token for the current site, as they are in Core's Page History.
+
 ## Register a Capability Provider
 
 Packages can register a provider by tagging it with `CapellAgentBridgeCapabilityProvider::class`.

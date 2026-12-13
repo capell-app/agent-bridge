@@ -8,11 +8,14 @@ use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\AgentBridge\Actions\Media\UploadMediaCapabilityAction;
 use Capell\AgentBridge\Actions\Packages\InspectPackageCapabilityAction;
 use Capell\AgentBridge\Actions\Packages\SearchPackagesCapabilityAction;
+use Capell\AgentBridge\Actions\Pages\ComparePageVersionsCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\CreateDraftPageCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\InspectPageCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\InspectPagePublishingReadinessCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\ListPageAuthoringOptionsCapabilityAction;
+use Capell\AgentBridge\Actions\Pages\ListPageVersionsCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\OpenPageEditorCapabilityAction;
+use Capell\AgentBridge\Actions\Pages\PreviewPageRollbackCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\SearchPagesCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\UpdateDraftPageCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\InspectSiteCapabilityAction;
@@ -20,10 +23,13 @@ use Capell\AgentBridge\Actions\Sites\InspectSiteStructureCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\OpenSiteEditorCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\SearchSitesCapabilityAction;
 use Capell\AgentBridge\Contracts\CapellAgentBridgeCapabilityProvider;
+use Capell\AgentBridge\Data\Capabilities\ComparePageVersionsCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\CreateDraftPageCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\PackageReferenceCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\PageAuthoringOptionsCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\PageReferenceCapabilityInputData;
+use Capell\AgentBridge\Data\Capabilities\PageVersionsCapabilityInputData;
+use Capell\AgentBridge\Data\Capabilities\PreviewPageRollbackCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\SearchPackagesCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\SearchPagesCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\SearchSitesCapabilityInputData;
@@ -44,6 +50,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
     public function registerCapabilities(CapellAgentBridgeCapabilityRegistry $registry): void
     {
         $this->registerReadPageCapabilities($registry);
+        $this->registerPageHistoryCapabilities($registry);
         $this->registerWritePageCapabilities($registry);
         $this->registerPackageCapabilities($registry);
         $this->registerSiteCapabilities($registry);
@@ -194,6 +201,76 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
                     required: ['page'],
                 ),
             ],
+        ));
+    }
+
+    /**
+     * Reads of a page's saved versions, so an assistant can propose a restore that a person
+     * then runs from Page History. None of them changes the page.
+     */
+    private function registerPageHistoryCapabilities(CapellAgentBridgeCapabilityRegistry $registry): void
+    {
+        $registry->register(new CapabilityData(
+            key: 'capell.pages.versions',
+            name: $this->translation('capability_pages_versions_name'),
+            description: $this->translation('capability_pages_versions_description'),
+            scope: 'capell.pages.read',
+            server: CapabilityServerEnum::Site,
+            risk: CapabilityRiskEnum::Read,
+            actionClass: ListPageVersionsCapabilityAction::class,
+            requiredPackage: 'capell-app/core',
+            inputDataClass: PageVersionsCapabilityInputData::class,
+            outputDataClass: CapabilityResultData::class,
+            inputSchema: CapabilitySchemas::pageVersionsInput(),
+            outputSchema: CapabilitySchemas::capabilityResultOutput(),
+            requiresConfirmation: false,
+            auditEvent: 'capell_agent-bridge.pages.versions',
+            category: 'pages',
+            intents: $this->translationList('capability_intents.pages_versions'),
+            examples: $this->translationList('capability_examples.pages_versions'),
+            discoveryPriority: 60,
+        ));
+
+        $registry->register(new CapabilityData(
+            key: 'capell.pages.compare_versions',
+            name: $this->translation('capability_pages_compare_versions_name'),
+            description: $this->translation('capability_pages_compare_versions_description'),
+            scope: 'capell.pages.read',
+            server: CapabilityServerEnum::Site,
+            risk: CapabilityRiskEnum::Read,
+            actionClass: ComparePageVersionsCapabilityAction::class,
+            requiredPackage: 'capell-app/core',
+            inputDataClass: ComparePageVersionsCapabilityInputData::class,
+            outputDataClass: CapabilityResultData::class,
+            inputSchema: CapabilitySchemas::comparePageVersionsInput(),
+            outputSchema: CapabilitySchemas::capabilityResultOutput(),
+            requiresConfirmation: false,
+            auditEvent: 'capell_agent-bridge.pages.compare_versions',
+            category: 'pages',
+            intents: $this->translationList('capability_intents.pages_compare_versions'),
+            examples: $this->translationList('capability_examples.pages_compare_versions'),
+            discoveryPriority: 58,
+        ));
+
+        $registry->register(new CapabilityData(
+            key: 'capell.pages.preview_rollback',
+            name: $this->translation('capability_pages_preview_rollback_name'),
+            description: $this->translation('capability_pages_preview_rollback_description'),
+            scope: 'capell.pages.read',
+            server: CapabilityServerEnum::Site,
+            risk: CapabilityRiskEnum::Read,
+            actionClass: PreviewPageRollbackCapabilityAction::class,
+            requiredPackage: 'capell-app/core',
+            inputDataClass: PreviewPageRollbackCapabilityInputData::class,
+            outputDataClass: CapabilityResultData::class,
+            inputSchema: CapabilitySchemas::previewPageRollbackInput(),
+            outputSchema: CapabilitySchemas::capabilityResultOutput(),
+            requiresConfirmation: false,
+            auditEvent: 'capell_agent-bridge.pages.preview_rollback',
+            category: 'pages',
+            intents: $this->translationList('capability_intents.pages_preview_rollback'),
+            examples: $this->translationList('capability_examples.pages_preview_rollback'),
+            discoveryPriority: 56,
         ));
     }
 

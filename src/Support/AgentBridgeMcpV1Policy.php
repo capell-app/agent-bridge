@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace Capell\AgentBridge\Support;
 
 use Capell\AgentBridge\Actions\Media\UploadMediaCapabilityAction;
+use Capell\AgentBridge\Actions\Pages\ComparePageVersionsCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\CreateDraftPageCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\InspectPageCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\ListPageAuthoringOptionsCapabilityAction;
+use Capell\AgentBridge\Actions\Pages\ListPageVersionsCapabilityAction;
+use Capell\AgentBridge\Actions\Pages\PreviewPageRollbackCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\SearchPagesCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\UpdateDraftPageCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\InspectSiteCapabilityAction;
@@ -16,9 +19,12 @@ use Capell\AgentBridge\Actions\Sites\SearchSitesCapabilityAction;
 use Capell\AgentBridge\Contracts\CapellAgentBridgeCapabilityAction;
 use Capell\AgentBridge\Contracts\McpV1OutputProjector;
 use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
+use Capell\AgentBridge\Data\Capabilities\ComparePageVersionsCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\CreateDraftPageCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\PageAuthoringOptionsCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\PageReferenceCapabilityInputData;
+use Capell\AgentBridge\Data\Capabilities\PageVersionsCapabilityInputData;
+use Capell\AgentBridge\Data\Capabilities\PreviewPageRollbackCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\SearchPagesCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\SearchSitesCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\SiteReferenceCapabilityInputData;
@@ -411,6 +417,9 @@ final class AgentBridgeMcpV1Policy
             'capell.pages.search' => $this->readDefinition('capell.pages.read', SearchPagesCapabilityAction::class, SearchPagesCapabilityInputData::class, CapabilitySchemas::searchPagesInput(), 'capell_agent-bridge.pages.search'),
             'capell.pages.inspect' => $this->readDefinition('capell.pages.read', InspectPageCapabilityAction::class, PageReferenceCapabilityInputData::class, CapabilitySchemas::pageReferenceInput(includeContent: true), 'capell_agent-bridge.pages.inspect'),
             'capell.pages.authoring_options' => $this->readDefinition('capell.pages.read', ListPageAuthoringOptionsCapabilityAction::class, PageAuthoringOptionsCapabilityInputData::class, CapabilitySchemas::pageAuthoringOptionsInput(), 'capell_agent-bridge.pages.authoring_options'),
+            'capell.pages.versions' => $this->readDefinition('capell.pages.read', ListPageVersionsCapabilityAction::class, PageVersionsCapabilityInputData::class, CapabilitySchemas::pageVersionsInput(), 'capell_agent-bridge.pages.versions'),
+            'capell.pages.compare_versions' => $this->readDefinition('capell.pages.read', ComparePageVersionsCapabilityAction::class, ComparePageVersionsCapabilityInputData::class, CapabilitySchemas::comparePageVersionsInput(), 'capell_agent-bridge.pages.compare_versions'),
+            'capell.pages.preview_rollback' => $this->readDefinition('capell.pages.read', PreviewPageRollbackCapabilityAction::class, PreviewPageRollbackCapabilityInputData::class, CapabilitySchemas::previewPageRollbackInput(), 'capell_agent-bridge.pages.preview_rollback'),
             'capell.pages.create_draft' => $this->writeDefinition('capell.pages.write', CreateDraftPageCapabilityAction::class, CreateDraftPageCapabilityInputData::class, CapabilitySchemas::createDraftPageInput(), 'capell_agent-bridge.pages.create_draft'),
             'capell.pages.update_draft' => $this->writeDefinition('capell.pages.write', UpdateDraftPageCapabilityAction::class, UpdateDraftPageCapabilityInputData::class, CapabilitySchemas::updateDraftPageInput(), 'capell_agent-bridge.pages.update_draft'),
             'capell.media.upload' => $this->writeDefinition('capell.media.write', UploadMediaCapabilityAction::class, UploadMediaCapabilityInputData::class, CapabilitySchemas::uploadMediaInput(), 'capell_agent-bridge.media.upload'),
@@ -548,6 +557,9 @@ final class AgentBridgeMcpV1Policy
                 ],
                 'capell.pages.inspect' => ['page' => $this->page($this->array($data['page'] ?? null))],
                 'capell.pages.authoring_options' => $this->authoringOptions($data),
+                'capell.pages.versions' => $this->pageVersions($data),
+                'capell.pages.compare_versions' => $this->pageVersionComparison($data),
+                'capell.pages.preview_rollback' => $this->pageRollbackPreview($data),
                 'capell.pages.create_draft' => $this->createDraftResult($data),
                 'capell.pages.update_draft' => $this->updateDraftResult($data),
                 'capell.media.upload' => $this->mediaUploadResult($data),
@@ -696,6 +708,102 @@ final class AgentBridgeMcpV1Policy
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
+    private function pageVersions(array $data): array
+    {
+        return [
+            'page' => $this->pageSummary($data['page'] ?? null),
+            'current_version' => $this->integerValue($data['current_version'] ?? null),
+            'live_version' => $this->integerValue($data['live_version'] ?? null),
+            'count' => $this->integerValue($data['count'] ?? null),
+            'has_more' => (bool) ($data['has_more'] ?? false),
+            // A page may list up to 100 versions, more than the 50 other lists allow.
+            'versions' => $this->arrayItems($data['versions'] ?? null, fn (array $version): array => [
+                'version' => $this->integerValue($version['version'] ?? null),
+                'recorded_at' => $this->string($version['recorded_at'] ?? null),
+                'source' => $this->string($version['source'] ?? null),
+                'editor' => is_string($version['editor'] ?? null) ? $this->string($version['editor']) : null,
+                'is_current' => ($version['is_current'] ?? false) === true,
+                'is_live' => ($version['is_live'] ?? false) === true,
+            ], PageVersionsCapabilityInputData::MAX_LIMIT),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function pageVersionComparison(array $data): array
+    {
+        return [
+            'page' => $this->pageSummary($data['page'] ?? null),
+            'from' => $this->integerValue($data['from'] ?? null),
+            'to' => $this->integerValue($data['to'] ?? null),
+            'count' => $this->integerValue($data['count'] ?? null),
+            'has_more' => (bool) ($data['has_more'] ?? false),
+            'changes' => $this->arrayItems($data['changes'] ?? null, fn (array $change): array => [
+                'path' => $this->string($change['path'] ?? null),
+                'change' => $this->string($change['change'] ?? null),
+                'before' => $this->comparedValue($change['before'] ?? null),
+                'after' => $this->comparedValue($change['after'] ?? null),
+                'truncated' => ($change['truncated'] ?? false) === true,
+            ]),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function pageRollbackPreview(array $data): array
+    {
+        $issue = fn (array $item): array => [
+            'code' => $this->string($item['code'] ?? null),
+            'message' => $this->string($item['message'] ?? null),
+            'path' => is_string($item['path'] ?? null) ? $this->string($item['path']) : null,
+        ];
+
+        return [
+            'page' => $this->pageSummary($data['page'] ?? null),
+            'current_version' => $this->integerValue($data['current_version'] ?? null),
+            'to_version' => $this->integerValue($data['to_version'] ?? null),
+            'blocked' => ($data['blocked'] ?? false) === true,
+            'changes' => $this->arrayItems($data['changes'] ?? null, fn (array $change): array => [
+                'path' => $this->string($change['path'] ?? null),
+                'label' => $this->string($change['label'] ?? null),
+                'change' => $this->string($change['change'] ?? null),
+            ]),
+            'blocking_issues' => $this->arrayItems($data['blocking_issues'] ?? null, $issue),
+            'warnings' => $this->arrayItems($data['warnings'] ?? null, $issue),
+        ];
+    }
+
+    /** @return array{id: int, name: string} */
+    private function pageSummary(mixed $page): array
+    {
+        $page = $this->array($page);
+
+        return [
+            'id' => $this->integerValue($page['id'] ?? null),
+            'name' => $this->string($page['name'] ?? null),
+        ];
+    }
+
+    /**
+     * One side of a compared field: a plain value, with a string held to the compare limit.
+     */
+    private function comparedValue(mixed $value): string|int|float|bool|null
+    {
+        return match (true) {
+            is_string($value) => mb_strcut($value, 0, ComparePageVersionsCapabilityAction::MAX_VALUE_BYTES),
+            is_int($value), is_float($value), is_bool($value) => $value,
+            default => null,
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     private function createDraftResult(array $data): array
     {
         return [
@@ -770,7 +878,7 @@ final class AgentBridgeMcpV1Policy
      * @param  callable(array<string, mixed>): array<string, mixed>  $projector
      * @return list<array<string, mixed>>
      */
-    private function arrayItems(mixed $value, callable $projector): array
+    private function arrayItems(mixed $value, callable $projector, int $limit = 50): array
     {
         $items = [];
 
@@ -781,7 +889,7 @@ final class AgentBridgeMcpV1Policy
 
             $items[] = $projector($this->array($item));
 
-            if (count($items) === 50) {
+            if (count($items) === $limit) {
                 break;
             }
         }
@@ -849,53 +957,12 @@ final class AgentBridgeMcpV1Policy
     /** @return array{format: 'plain_text', text: string}|null */
     private function portableContent(mixed $content): ?array
     {
-        $fragments = [];
-        $this->collectPortableText($content, $fragments, 0);
-        $text = trim(implode("\n", array_filter($fragments)));
+        $text = AgentBridgePortableText::fromValue($content);
 
         return $text === '' ? null : [
             'format' => 'plain_text',
             'text' => mb_strcut($text, 0, self::MAX_OUTPUT_STRING_BYTES),
         ];
-    }
-
-    /** @param list<string> $fragments */
-    private function collectPortableText(mixed $value, array &$fragments, int $depth): void
-    {
-        if ($depth > self::MAX_PAYLOAD_DEPTH) {
-            return;
-        }
-
-        if (is_string($value)) {
-            $withoutExecutableMarkup = preg_replace('~<(script|style)\b[^>]*>.*?</\1>~is', '', $value);
-            $text = html_entity_decode(strip_tags(is_string($withoutExecutableMarkup) ? $withoutExecutableMarkup : ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-            $text = preg_replace([
-                '~(?:https?://[^\s]+|/[^\s]+)\?(?:[^\s]*(?:signature|expires|token|signed)[^\s]*)~i',
-                '~(?:^|\s)/(?:admin|filament|editor)(?:/[^\s]*)?~i',
-                '~\b(?:data-[\w:-]+|wire:[\w.-]+|x-[\w:-]+|contenteditable|data-capell-[\w:-]+)\s*=\s*[^\s>]+~i',
-                '~\b(?:[A-Z][A-Za-z0-9_]+\\\\){2,}[A-Za-z0-9_]+\b~',
-                '~\b(?:capell-app|vendor|packages?)/[a-z0-9_.-]+\b~i',
-            ], '', $text);
-            $text = preg_replace('/\s+/u', ' ', is_string($text) ? $text : '');
-
-            if (is_string($text) && trim($text) !== '') {
-                $fragments[] = trim($text);
-            }
-
-            return;
-        }
-
-        if (! is_array($value)) {
-            return;
-        }
-
-        foreach ($value as $key => $child) {
-            if (is_string($key) && preg_match('/(?:admin|editor|selector|attribute|permission|package|class|implementation|signed|signature|token|field[_-]?path)/i', $key) === 1) {
-                continue;
-            }
-
-            $this->collectPortableText($child, $fragments, $depth + 1);
-        }
     }
 
     private function validateOutputValue(mixed $value, int $depth, int &$nodes): void

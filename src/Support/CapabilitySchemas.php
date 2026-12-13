@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\AgentBridge\Support;
 
+use Capell\AgentBridge\Data\Capabilities\PageVersionsCapabilityInputData;
+
 final class CapabilitySchemas
 {
     /** @return array<string, mixed> */
@@ -130,6 +132,78 @@ final class CapabilitySchemas
                     'type' => 'integer',
                     'minimum' => 1,
                     'description' => 'The earlier version of the page to restore, as listed in its page history.',
+                ],
+            ],
+            'additionalProperties' => false,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function pageVersionsInput(): array
+    {
+        return [
+            'type' => 'object',
+            'anyOf' => [
+                ['required' => ['page']],
+                ['required' => ['page_id']],
+            ],
+            'properties' => [
+                ...self::pageReferenceProperties(),
+                'limit' => [
+                    'type' => 'integer',
+                    'minimum' => 1,
+                    'maximum' => PageVersionsCapabilityInputData::MAX_LIMIT,
+                    'default' => PageVersionsCapabilityInputData::DEFAULT_LIMIT,
+                    'description' => 'How many versions to list, newest first.',
+                ],
+            ],
+            'additionalProperties' => false,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function comparePageVersionsInput(): array
+    {
+        return [
+            'type' => 'object',
+            'required' => ['from'],
+            'anyOf' => [
+                ['required' => ['page']],
+                ['required' => ['page_id']],
+            ],
+            'properties' => [
+                ...self::pageReferenceProperties(),
+                'from' => [
+                    'type' => 'integer',
+                    'minimum' => 1,
+                    'description' => 'The version to compare from, as listed by capell.pages.versions. It must be earlier than to.',
+                ],
+                'to' => [
+                    'type' => ['integer', 'null'],
+                    'minimum' => 1,
+                    'description' => 'The version to compare to. Defaults to the current version.',
+                ],
+            ],
+            'additionalProperties' => false,
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function previewPageRollbackInput(): array
+    {
+        return [
+            'type' => 'object',
+            'required' => ['to_version'],
+            'anyOf' => [
+                ['required' => ['page']],
+                ['required' => ['page_id']],
+            ],
+            'properties' => [
+                ...self::pageReferenceProperties(),
+                'to_version' => [
+                    'type' => 'integer',
+                    'minimum' => 1,
+                    'description' => 'The earlier version a person might restore the page to, as listed by capell.pages.versions.',
                 ],
             ],
             'additionalProperties' => false,
