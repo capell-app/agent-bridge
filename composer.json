@@ -33,6 +33,9 @@
         "spatie/laravel-data": "^4.5",
         "spatie/laravel-package-tools": "^1.14.1"
     },
+    "replace": {
+        "capell-app/agent-bridge-pro": "self.version"
+    },
     "conflict": {
         "capell-app/privacy-center": "<1.1.10"
     },

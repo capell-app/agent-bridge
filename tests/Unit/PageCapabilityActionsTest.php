@@ -16,7 +16,6 @@ use Capell\AgentBridge\Actions\Media\UploadMediaCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\ClonePageCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\ComparePageVersionsCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\CreateDraftPageCapabilityAction;
-use Capell\AgentBridge\Actions\Pages\DisablePageCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\InspectPageCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\InspectPagePublishingReadinessCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\ListPageAuthoringOptionsCapabilityAction;
@@ -53,6 +52,7 @@ use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
 use Capell\AgentBridge\Tests\Fixtures\NoPublishPagePolicy;
 use Capell\AgentBridge\Tests\Fixtures\SiteAssignedUser;
 use Capell\AgentBridge\Tests\Fixtures\User;
+use Capell\AgentBridge\Tests\Support\UpdateOnlyPagePolicy;
 use Capell\AgentBridge\Tests\TestCase;
 use Capell\AgentBridge\Tools\Site\InspectSiteStateTool;
 use Capell\Core\Actions\Ai\HasUnreviewedAiContentAction;
@@ -252,22 +252,28 @@ it('rejects draft page update payloads that try to set admin metadata', function
     ]));
 })->throws(ValidationException::class);
 
-it('previews disabling a page by ending its visibility window', function (): void {
+it('does not let a role that can only update a page take a live one offline, and offers no separate disable capability', function (): void {
+    expect(resolve(CapellAgentBridgeCapabilityRegistry::class)->all()->pluck('key')->all())->not->toContain('capell.pages.disable');
+
     $page = createAgentBridgeCapabilityPage();
+    $page->forceFill(['name' => 'Live page', 'visible_from' => now()->subDay(), 'visible_until' => null])->saveQuietly();
 
-    $result = (new DisablePageCapabilityAction)->preview(pageInvocation([
-        'page_id' => $page->getKey(),
-    ]));
+    // A role that may edit a page but holds no publish permission.
+    $gate = new AccessGate(app(), static fn (): mixed => null);
+    $gate->policy(Page::class, UpdateOnlyPagePolicy::class);
+    Gate::swap($gate);
 
-    expect($result->ok)->toBeTrue()
-        ->and($result->message)->toBe('The page visibility window will be ended immediately.')
-        ->and($result->data['page_id'])->toBe($page->getKey())
-        ->and($result->data['visible_until'])->toBeString();
+    $invocation = pageInvocation(['page_id' => $page->getKey()], pageCapabilityUser(collect([1])), 'capell.pages.unpublish');
+    $action = new TransitionPagePublicationCapabilityAction;
+
+    $preview = $action->preview($invocation);
+    $result = Page::withoutEvents(fn (): CapabilityResultData => $action->execute($invocation));
+
+    expect($preview->data['outcome'])->toBe('changed')
+        ->and($result->ok)->toBeFalse()
+        ->and($result->data['outcome'])->toBe('unauthorized')
+        ->and($page->refresh()->visible_until)->toBeNull();
 });
-
-it('rejects disable page payloads without a page id', function (): void {
-    (new DisablePageCapabilityAction)->preview(pageInvocation([]));
-})->throws(ValidationException::class);
 
 it('rejects readiness inspection payloads without a page id before querying pages', function (): void {
     (new InspectPagePublishingReadinessCapabilityAction)->preview(pageInvocation([]));
@@ -282,9 +288,6 @@ it('rejects page capabilities for pages outside the actor assigned sites', funct
         'expected_revision' => agentBridgeDraftRevision($page),
         'name' => 'Forbidden update',
     ], $user)))->toThrow(ValidationException::class)
-        ->and(fn (): CapabilityResultData => (new DisablePageCapabilityAction)->preview(pageInvocation([
-            'page_id' => $page->getKey(),
-        ], $user)))->toThrow(ValidationException::class)
         ->and(fn (): CapabilityResultData => (new InspectPagePublishingReadinessCapabilityAction)->preview(pageInvocation([
             'page_id' => $page->getKey(),
         ], $user)))->toThrow(ValidationException::class);
@@ -332,9 +335,6 @@ it('executes page capability lifecycle changes against persisted draft pages', f
         'name' => 'Agent-updated landing page',
         'meta' => ['source' => 'agent', 'updated' => true],
     ], pageCapabilityUser(collect([$siteId])))));
-    $disabled = Page::withoutEvents(fn (): CapabilityResultData => (new DisablePageCapabilityAction)->execute(pageInvocation([
-        'page_id' => $page->getKey(),
-    ], pageCapabilityUser(collect([$siteId])))));
     $readiness = (new InspectPagePublishingReadinessCapabilityAction)->execute(pageInvocation([
         'page_id' => $page->getKey(),
     ], pageCapabilityUser(collect([$siteId]))));
@@ -343,8 +343,6 @@ it('executes page capability lifecycle changes against persisted draft pages', f
         ->and($created->data['name'])->toBe('Agent-created landing page')
         ->and($updated->data['updated'])->toContain('name', 'meta')
         ->and($page->refresh()->name)->toBe('Agent-updated landing page')
-        ->and($disabled->ok)->toBeTrue()
-        ->and($disabled->data['visible_until'])->toBeString()
         ->and($readiness->ok)->toBeTrue()
         ->and($readiness->data['checks'])->toMatchArray([
             'has_site' => true,

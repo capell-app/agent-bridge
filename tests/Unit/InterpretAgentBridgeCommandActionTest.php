@@ -86,24 +86,6 @@ it('turns common voice and text requests into exact capability plans', function 
     ],
 ]);
 
-it('never plans a Pro capability on the free Agent Bridge', function (string $command): void {
-    $plan = InterpretAgentBridgeCommandAction::run($command);
-
-    expect($plan->capabilityKey)->not->toBeIn([
-        'capell.pages.clone',
-        'capell.pages.publish_now',
-        'capell.pages.schedule_publish',
-        'capell.pages.revert_to_draft',
-        'capell.packages.install',
-        'capell.cache.clear',
-    ]);
-})->with([
-    'publish' => ['Publish the Launch page now'],
-    'clone' => ['Clone the Services page as Consulting'],
-    'install' => ['Install the package SEO Checks'],
-    'clear caches' => ['Refresh the Capell cache'],
-]);
-
 it('reports an unmatched outcome with no suggestions for a blank command', function (): void {
     $plan = InterpretAgentBridgeCommandAction::run('   ');
 
@@ -202,12 +184,12 @@ it('interprets a contributor-defined pattern from an extension capability', func
 
 it('never interprets a command into a capability outside the client scopes', function (): void {
     registerInterpretationCapabilities([
-        fakeCapability('capell.demo.clear_cache', 'Clear caches', scope: 'capell.cache.run', patterns: [
+        fakeCapability('capell.demo.clear_cache', 'Clear caches', patterns: [
             new CapabilityCommandPatternData(
                 expression: '/^clear\s+(?:the\s+)?cache$/i',
                 phrase: 'Clear the cache',
             ),
-        ]),
+        ], scope: 'capell.cache.run'),
     ]);
 
     $plan = InterpretAgentBridgeCommandAction::run(

@@ -17,8 +17,8 @@ use Capell\Core\Enums\Agent\AgentToolEffect;
 /**
  * Exposes Core Admin's permissioned agent tools as Agent Bridge capabilities.
  *
- * The free Agent Bridge registers the read tools and the scratch-draft save, which
- * never changes what visitors see. Agent Bridge Pro registers the tools that change
+ * Agent Bridge registers the read tools and the scratch-draft save, which never
+ * change what visitors see. Its publishing capabilities register the tools that change
  * live content, publish, or change site configuration. Every capability runs the
  * Admin tool's own availability, permission and preview checks as the token owner.
  */

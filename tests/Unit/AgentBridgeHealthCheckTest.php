@@ -13,7 +13,7 @@ it('returns a compatible capell api version', function (): void {
 it('runs diagnostics and returns a collection of check results', function (): void {
     $results = AgentBridgeHealthCheck::runDiagnostics();
 
-    expect($results)->toHaveCount(6)
+    expect($results)->toHaveCount(7)
         ->and($results->every(fn (mixed $check): bool => $check instanceof DoctorCheckResultData))->toBeTrue();
 });
 
@@ -141,7 +141,7 @@ it('fails the connectivity check for each missing connection requirement', funct
     config()->set($key, $value);
 
     if ($key === 'app.key') {
-        config()->set('capell-agent-bridge.audit_hash_secret', null);
+        config()->set('capell-agent-bridge.audit_hash_secret');
     }
 
     $check = AgentBridgeHealthCheck::checkConnectivity();

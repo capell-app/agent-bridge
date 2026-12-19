@@ -42,6 +42,7 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 - `packages/agent-bridge/database/migrations/2026_11_13_000002_add_limits_to_agent_bridge_tokens_table.php`
 - `packages/agent-bridge/database/migrations/2026_11_13_000003_add_revert_points_to_agent_bridge_audit_entries_table.php`
 - `packages/agent-bridge/database/migrations/2026_12_06_000001_shorten_prefixed_agent_bridge_index_names.php`
+- `packages/agent-bridge/database/migrations/2026_12_12_000001_convert_agent_bridge_timestamp_columns_to_datetime.php`
 
 ### Settings migrations
 
@@ -114,7 +115,6 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 - `ClonePageCapabilityAction`
 - `ComparePageVersionsCapabilityAction`
 - `CreateDraftPageCapabilityAction`
-- `DisablePageCapabilityAction`
 - `InspectPageCapabilityAction`
 - `InspectPagePublishingReadinessCapabilityAction`
 - `ListPageAuthoringOptionsCapabilityAction`
@@ -190,6 +190,7 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 
 - `admin-page: Capell\AgentBridge\Manifest\AgentBridgeAdminPageContribution`
 - `agent-capability: Capell\AgentBridge\Manifest\AgentBridgeBuiltInCapabilitiesContribution`
+- `agent-capability: Capell\AgentBridge\Manifest\AgentBridgePublishingCapabilitiesContribution`
 - `console-command: Capell\AgentBridge\Manifest\AgentBridgeConsoleCommandsContribution`
 - `health-check: Capell\AgentBridge\Health\AgentBridgeHealthCheck`
 - `migration: Capell\AgentBridge\Manifest\AgentBridgeMigrationsContribution`
@@ -214,7 +215,7 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 - Required tables: `capell_agent_bridge_tokens`, `capell_agent_bridge_confirmations`, `capell_agent_bridge_audit_entries`, `capell_agent_bridge_saved_prompts`, `capell_agent_bridge_media_uploads`.
 - Models: `CapellAgentBridgeAuditEntry`, `CapellAgentBridgeConfirmation`, `CapellAgentBridgeMediaUpload`, `CapellAgentBridgeSavedPrompt`, `CapellAgentBridgeToken`.
 - Core record references in migrations: `sites via site_id`, `users via user_id`, `media via media_id`.
-- Migration files: `2026_05_10_190840_01_create_capell_agent-bridge_tokens_table.php`, `2026_05_10_190840_02_create_capell_agent-bridge_confirmations_table.php`, `2026_05_10_190840_03_create_capell_agent-bridge_audit_entries_table.php`, `2026_05_27_000001_create_capell_agent-bridge_saved_prompts_table.php`, `2026_07_09_000001_add_ip_address_hash_to_agent_bridge_audit_entries_table.php`, `2026_07_10_000001_drop_plaintext_ip_from_agent_bridge_audit_entries_table.php`, `2026_07_20_000001_create_capell_agent_bridge_media_uploads_table.php`, `2026_09_29_120000_remove_implicit_timestamp_updates_from_agent_bridge.php`, `2026_11_12_000001_hash_created_from_ip_on_agent_bridge_tokens_table.php`, `2026_11_12_000002_bound_agent_bridge_tokens_without_expiry.php`, `2026_11_13_000001_add_human_approval_to_agent_bridge_confirmations_table.php`, `2026_11_13_000002_add_limits_to_agent_bridge_tokens_table.php`, `2026_11_13_000003_add_revert_points_to_agent_bridge_audit_entries_table.php`, `2026_12_06_000001_shorten_prefixed_agent_bridge_index_names.php`.
+- Migration files: `2026_05_10_190840_01_create_capell_agent-bridge_tokens_table.php`, `2026_05_10_190840_02_create_capell_agent-bridge_confirmations_table.php`, `2026_05_10_190840_03_create_capell_agent-bridge_audit_entries_table.php`, `2026_05_27_000001_create_capell_agent-bridge_saved_prompts_table.php`, `2026_07_09_000001_add_ip_address_hash_to_agent_bridge_audit_entries_table.php`, `2026_07_10_000001_drop_plaintext_ip_from_agent_bridge_audit_entries_table.php`, `2026_07_20_000001_create_capell_agent_bridge_media_uploads_table.php`, `2026_09_29_120000_remove_implicit_timestamp_updates_from_agent_bridge.php`, `2026_11_12_000001_hash_created_from_ip_on_agent_bridge_tokens_table.php`, `2026_11_12_000002_bound_agent_bridge_tokens_without_expiry.php`, `2026_11_13_000001_add_human_approval_to_agent_bridge_confirmations_table.php`, `2026_11_13_000002_add_limits_to_agent_bridge_tokens_table.php`, `2026_11_13_000003_add_revert_points_to_agent_bridge_audit_entries_table.php`, `2026_12_06_000001_shorten_prefixed_agent_bridge_index_names.php`, `2026_12_12_000001_convert_agent_bridge_timestamp_columns_to_datetime.php`.
 - Migration impact: run host migrations through the package install flow before opening package surfaces.
 - Deletion/retention behaviour: migrations declare cascade-on-delete relationships and null-on-delete relationships; retention is scheduled through `capell:agent-bridge-prune-audit` (daily; declared in the manifest).
 

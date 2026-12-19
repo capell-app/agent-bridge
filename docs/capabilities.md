@@ -2,6 +2,10 @@
 
 Agent Bridge exposes small, auditable capabilities to the Laravel Boost server and the authenticated Capell Site Agent Bridge server. Capabilities must be registered through `CapellAgentBridgeCapabilityRegistry`; do not expose arbitrary services or controllers as tools.
 
+## Publishing and site capabilities
+
+Agent Bridge registers the publishing and site capabilities with every install, with no licence: publish a page now or on a schedule, unpublish it, return it to draft, restore an earlier version, disable or copy it, change page properties and terms, change site settings, blueprints and structure, install a package already present in the deployment, and clear the cache. They were the separate Agent Bridge Pro package, which Composer now replaces with Agent Bridge. Each one is site-only, needs a preview and a confirmation from the signed-in admin, and checks that person's own permissions when previewed and again when run. They are outside the frozen external-client allowlist, so a key issued to a connected assistant cannot use them.
+
 ## Frozen external-client MCP v1
 
 The external-client catalogue contract is frozen in `tests/Fixtures/mcp-v1-external-client.json`. It snapshots transport identifiers, the three registered tool envelopes, the closed draft-only capability projection, schema digests, and safe result fields; runtime transport/security tests remain the authority for authentication and execution behaviour. Remote streamable HTTP uses `agent-bridge/capell` with a revocable, expiring per-user bearer token. Local Artisan stdio uses the `capell-site` handle and requires an explicitly selected local user token.

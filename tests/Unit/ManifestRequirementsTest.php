@@ -155,7 +155,7 @@ describe('agent-bridge capell.json manifest', function (): void {
             ])
             ->and(data_get($manifestData, 'commands.pruneAudit'))->toBe('capell:agent-bridge-prune-audit')
             ->and(data_get($manifestData, 'commands.connect'))->toBe('capell:agent:connect')
-            ->and(data_get($manifestData, 'capabilities', []))->toBe(['agent-bridge', 'agent-bridge-admin'])
+            ->and(data_get($manifestData, 'capabilities', []))->toBe(['agent-bridge', 'agent-bridge-admin', 'publishing-lifecycle', 'scheduled-publishing'])
             ->and(data_get($manifestData, 'settings'))->toBe([])
             ->and(data_get($manifestData, 'security.publicSurface.tokenizedRoutes', []))->toContain('POST /agent-bridge/capell')
             ->and(data_get($manifestData, 'security.publicSurface.throttledRoutes', []))->toContain('POST /agent-bridge/capell')
@@ -224,6 +224,7 @@ describe('agent-bridge capell.json manifest', function (): void {
                     '2026_11_13_000002_add_limits_to_agent_bridge_tokens_table',
                     '2026_11_13_000003_add_revert_points_to_agent_bridge_audit_entries_table',
                     '2026_12_06_000001_shorten_prefixed_agent_bridge_index_names',
+                    '2026_12_12_000001_convert_agent_bridge_timestamp_columns_to_datetime',
                 ],
             ])
             ->toContain([

@@ -90,7 +90,8 @@
                 "2026_11_13_000001_add_human_approval_to_agent_bridge_confirmations_table",
                 "2026_11_13_000002_add_limits_to_agent_bridge_tokens_table",
                 "2026_11_13_000003_add_revert_points_to_agent_bridge_audit_entries_table",
-                "2026_12_06_000001_shorten_prefixed_agent_bridge_index_names"
+                "2026_12_06_000001_shorten_prefixed_agent_bridge_index_names",
+                "2026_12_12_000001_convert_agent_bridge_timestamp_columns_to_datetime"
             ]
         },
         {
@@ -144,6 +145,29 @@
             "requiresPreviewConfirmation": true
         },
         {
+            "type": "agent-capability",
+            "class": "Capell\\AgentBridge\\Manifest\\AgentBridgePublishingCapabilitiesContribution",
+            "capabilities": [
+                "capell.cache.clear",
+                "capell.pages.clone",
+                "capell.pages.publish_now",
+                "capell.pages.schedule_publish",
+                "capell.pages.schedule_unpublish",
+                "capell.pages.unpublish",
+                "capell.pages.revert_to_draft",
+                "capell.pages.rollback",
+                "capell.packages.install",
+                "capell.admin.page_properties.write",
+                "capell.admin.page_terms.write",
+                "capell.admin.page.publish",
+                "capell.admin.page.schedule_publish",
+                "capell.admin.settings.write",
+                "capell.admin.blueprints.write",
+                "capell.admin.structure.write"
+            ],
+            "requiresPreviewConfirmation": true
+        },
+        {
             "type": "health-check",
             "class": "Capell\\AgentBridge\\Health\\AgentBridgeHealthCheck"
         }
@@ -172,7 +196,12 @@
     },
     "settings": [],
     "permissions": ["agent-bridge.manage-tokens", "agent-bridge.view-audit"],
-    "capabilities": ["agent-bridge", "agent-bridge-admin"],
+    "capabilities": [
+        "agent-bridge",
+        "agent-bridge-admin",
+        "publishing-lifecycle",
+        "scheduled-publishing"
+    ],
     "security": {
         "riskTier": "critical",
         "publicSurface": {

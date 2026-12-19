@@ -121,7 +121,6 @@ final class CapellAgentBridgePromptBuilderPage extends Page implements HasForms
             'schedule' => (string) __('capell-agent-bridge::admin.operation_schedule'),
             'unpublish' => (string) __('capell-agent-bridge::admin.operation_unpublish'),
             'install' => (string) __('capell-agent-bridge::admin.operation_install'),
-            'disable' => (string) __('capell-agent-bridge::admin.operation_disable'),
             'clear' => (string) __('capell-agent-bridge::admin.operation_clear'),
             'recommend' => (string) __('capell-agent-bridge::admin.operation_recommend'),
         ];
@@ -353,9 +352,9 @@ final class CapellAgentBridgePromptBuilderPage extends Page implements HasForms
                 ->success()
                 ->title(__('capell-agent-bridge::admin.command_confirmed'))
                 ->send();
-        } catch (Throwable $exception) {
+        } catch (Throwable $throwable) {
             $this->pendingConfirmationToken = null;
-            $this->setSafeCommandError($exception);
+            $this->setSafeCommandError($throwable);
         }
     }
 
@@ -388,7 +387,7 @@ final class CapellAgentBridgePromptBuilderPage extends Page implements HasForms
     {
         $terms = $this->commandPlan['matchedTerms'] ?? [];
 
-        return is_array($terms) ? array_values(array_filter($terms, 'is_string')) : [];
+        return is_array($terms) ? array_values(array_filter($terms, is_string(...))) : [];
     }
 
     /** @return list<array{label:string, command:string}> */
@@ -464,9 +463,7 @@ final class CapellAgentBridgePromptBuilderPage extends Page implements HasForms
 
     public function responseMessage(): string
     {
-        $message = data_get($this->commandResponse, 'result.message')
-            ?? data_get($this->commandResponse, 'preview.message')
-            ?? '';
+        $message = data_get($this->commandResponse, 'result.message', data_get($this->commandResponse, 'preview.message', ''));
 
         return is_string($message) ? $message : '';
     }
@@ -474,20 +471,16 @@ final class CapellAgentBridgePromptBuilderPage extends Page implements HasForms
     /** @return list<string> */
     public function responseWarnings(): array
     {
-        $warnings = data_get($this->commandResponse, 'result.warnings')
-            ?? data_get($this->commandResponse, 'preview.warnings')
-            ?? [];
+        $warnings = data_get($this->commandResponse, 'result.warnings', data_get($this->commandResponse, 'preview.warnings', []));
 
         return is_array($warnings)
-            ? array_values(array_filter($warnings, 'is_string'))
+            ? array_values(array_filter($warnings, is_string(...)))
             : [];
     }
 
     public function responseDataJson(): string
     {
-        $data = data_get($this->commandResponse, 'result.data')
-            ?? data_get($this->commandResponse, 'preview.data')
-            ?? [];
+        $data = data_get($this->commandResponse, 'result.data', data_get($this->commandResponse, 'preview.data', []));
 
         return $this->encodePayload(is_array($data) ? $data : []);
     }
@@ -536,10 +529,10 @@ final class CapellAgentBridgePromptBuilderPage extends Page implements HasForms
                     ? 'capell-agent-bridge::admin.command_executed'
                     : 'capell-agent-bridge::admin.command_confirmation_required'))
                 ->send();
-        } catch (Throwable $exception) {
+        } catch (Throwable $throwable) {
             $this->commandResponse = [];
             $this->pendingConfirmationToken = null;
-            $this->setSafeCommandError($exception);
+            $this->setSafeCommandError($throwable);
         }
     }
 

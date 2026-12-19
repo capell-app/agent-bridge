@@ -38,7 +38,7 @@ final class AgentBridgeHealthCheck implements ChecksExtensionHealth
             self::checkServerPolicyCoverage(),
             self::checkRoutes(),
             self::checkConnectivity(),
-        ]);
+        ])->merge(AgentBridgePublishingHealthCheck::runDiagnostics());
     }
 
     public static function passed(): bool

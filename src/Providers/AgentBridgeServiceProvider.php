@@ -11,6 +11,7 @@ use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
 use Capell\AgentBridge\Bridges\AgentBridgeAdminBridge;
 use Capell\AgentBridge\Capabilities\BuiltInAgentBridgeCapabilityProvider;
+use Capell\AgentBridge\Capabilities\PublishingAgentBridgeCapabilityProvider;
 use Capell\AgentBridge\Console\Commands\AgentConnectCommand;
 use Capell\AgentBridge\Console\Commands\PruneAgentBridgeAuditEntriesCommand;
 use Capell\AgentBridge\Contracts\CapellAgentBridgeCapabilityProvider;
@@ -211,9 +212,10 @@ final class AgentBridgeServiceProvider extends ServiceProvider
 
     private function registerBuiltInCapabilities(): void
     {
-        resolve(BuiltInAgentBridgeCapabilityProvider::class)->registerCapabilities(
-            $this->app->make(CapellAgentBridgeCapabilityRegistry::class),
-        );
+        $registry = $this->app->make(CapellAgentBridgeCapabilityRegistry::class);
+
+        resolve(BuiltInAgentBridgeCapabilityProvider::class)->registerCapabilities($registry);
+        resolve(PublishingAgentBridgeCapabilityProvider::class)->registerCapabilities($registry);
     }
 
     private function registerCommands(): void

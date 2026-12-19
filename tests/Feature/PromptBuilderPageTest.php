@@ -159,7 +159,6 @@ it('limits prompt builder options to backed Agent Bridge operations', function (
             'inspect',
             'create',
             'update',
-            'disable',
             'clear',
             'recommend',
         ])
