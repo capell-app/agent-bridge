@@ -61,6 +61,7 @@ return [
     'result_media_upload_replayed' => 'Der bestehende Medien-Upload wurde zurückgegeben, ohne ein Duplikat zu erstellen.',
     'capability_media_upload_name' => 'Website-Medien hochladen',
     'capability_media_upload_description' => 'Lädt eine begrenzte, geprüfte Mediendatei auf eine autorisierte Website hoch, ohne sie zu veröffentlichen.',
+    'upgrade_retire_agent_bridge_pro' => 'Den alten Eintrag für Agent Bridge Pro entfernen',
     'validation_content_shape' => 'Der Inhalt muss ein String, ein strukturiertes Array oder null sein.',
     'validation_package_already_installed' => 'Dieses Paket ist bereits installiert.',
     'validation_package_arguments' => 'Das Paket deklariert diese Installationsargumente nicht: :arguments.',

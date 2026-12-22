@@ -61,6 +61,7 @@ return [
     'result_media_upload_replayed' => 'The existing media upload was returned without creating a duplicate.',
     'capability_media_upload_name' => 'Upload site media',
     'capability_media_upload_description' => 'Upload one bounded, validated media file to an authorised site without publishing it.',
+    'upgrade_retire_agent_bridge_pro' => 'Clear the old Agent Bridge Pro record',
     'validation_content_shape' => 'Content must be a string, structured array, or null.',
     'validation_package_already_installed' => 'This package is already installed.',
     'validation_package_arguments' => 'The package does not declare these install arguments: :arguments.',

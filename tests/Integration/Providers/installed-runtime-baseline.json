@@ -5,9 +5,9 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "28f170dcb182e19090b58dd84735373d8a799021",
+                "commit": "4574d2530aadb13aff487a362acba862375d93cd",
                 "providers": {
-                    "Providers/AgentBridgeServiceProvider.php": "d5271d9431efeffd84c905892e6155c77578e846c9cad31b0e31c52dc92b98bf",
+                    "Providers/AgentBridgeServiceProvider.php": "4ef8c0a04e153c3630a9c2ccb4ca16c0494708f24c44d1fa2ab61f9728843645",
                     "Providers/MigrationMetadataServiceProvider.php": "cb8b48ff8d8633c2882108fb68fa2dfde3de69421f0c84bed0cd4f4fbf3e0f38"
                 },
                 "configure": null
@@ -4152,11 +4152,17 @@
                     "capell.admin.user_resource_bridges": [
                         "Capell\\AgentBridge\\Extenders\\AgentBridgeUserSchemaExtender"
                     ],
+                    "capell.doctor.check": [
+                        "Capell\\AgentBridge\\Health\\AgentBridgeConnectivityDoctorCheck"
+                    ],
                     "capell.privacy.subject-eraser": [
                         "Capell\\AgentBridge\\Support\\Privacy\\AgentBridgePrivacyContributor"
                     ],
                     "capell.privacy.subject-exporter": [
                         "Capell\\AgentBridge\\Support\\Privacy\\AgentBridgePrivacyContributor"
+                    ],
+                    "capell.upgrade-tasks": [
+                        "Capell\\AgentBridge\\Upgrade\\RetireAgentBridgeProRecordUpgradeTask"
                     ]
                 },
                 "tags": {
@@ -4166,11 +4172,17 @@
                     "capell.admin.user_resource_bridges": [
                         "Capell\\AgentBridge\\Extenders\\AgentBridgeUserSchemaExtender"
                     ],
+                    "capell.doctor.check": [
+                        "Capell\\AgentBridge\\Health\\AgentBridgeConnectivityDoctorCheck"
+                    ],
                     "capell.privacy.subject-eraser": [
                         "Capell\\AgentBridge\\Support\\Privacy\\AgentBridgePrivacyContributor"
                     ],
                     "capell.privacy.subject-exporter": [
                         "Capell\\AgentBridge\\Support\\Privacy\\AgentBridgePrivacyContributor"
+                    ],
+                    "capell.upgrade-tasks": [
+                        "Capell\\AgentBridge\\Upgrade\\RetireAgentBridgeProRecordUpgradeTask"
                     ]
                 },
                 "views": {
@@ -4277,6 +4289,16 @@
                             ]
                         }
                     }
+                },
+                "tagged-consumers": {
+                    "capell.upgrade-tasks": [
+                        "Capell\\AgentBridge\\Upgrade\\RetireAgentBridgeProRecordUpgradeTask"
+                    ]
+                },
+                "tags": {
+                    "capell.upgrade-tasks": [
+                        "Capell\\AgentBridge\\Upgrade\\RetireAgentBridgeProRecordUpgradeTask"
+                    ]
                 },
                 "views": {
                     "capell-agent-bridge": ["<package>/resources/views"]

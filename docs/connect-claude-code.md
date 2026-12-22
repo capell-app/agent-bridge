@@ -5,7 +5,7 @@ Connect Claude Code to a Capell site so it can search pages, read a page's struc
 ## Before you start
 
 - Agent Bridge is installed and migrated.
-- `php artisan capell:doctor` passes the "Agent Bridge: agents can connect" check. The connect command refuses to create a key until it does.
+- `php artisan capell:doctor` passes the "Agent Bridge: agents can connect" check: the site MCP route is registered, audit hashing has a secret and request limits are on. `capell:agent:connect` runs the same check and refuses to create a key, saying what to fix, until it passes.
 - You know the email address of the admin user the agent should act as. The agent gets that user's permissions and no more.
 
 ## Connect over HTTP
@@ -46,7 +46,17 @@ The key carries the scopes `capell.sites.read`, `capell.pages.read`, `capell.pag
 | `capell-site-run-capability`     | Runs a search or inspection, or previews a draft change.      |
 | `capell-site-confirm-capability` | Applies a previewed draft change with its confirmation token. |
 
-A typical session: search for a page, inspect it, preview a draft update, review the preview, then confirm it. The page is saved as a draft for an editor to publish from the admin.
+A typical session: search for a page, inspect it, preview a draft change, review the preview, have the person the key acts as approve it in the admin, then confirm it. The page is saved as a draft for an editor to publish from the admin.
+
+Ask `capell-site-list-capabilities` for each capability's input schema. For example, `capell.pages.create_draft` needs a `name`, and `capell.pages.update_draft` needs a `page_id` and the `expected_revision` read from an inspection, and works only on pages that are still drafts.
+
+### Preview, approve, confirm
+
+1. The agent calls `capell-site-run-capability` with a draft capability. It gets a preview and a `confirmationToken`. Nothing has changed yet.
+2. The person the key acts as opens their user page in the Capell admin, finds the change under **Confirmations** (marked **Waiting for your approval**) and selects **Approve change**. Until then, confirming returns `approval_required`.
+3. The agent calls `capell-site-confirm-capability` with `confirmationToken` and the exact `payload` it previewed. Any difference is refused.
+
+A change waiting for approval expires after an hour by default.
 
 The public, read-only `/agent/v1` Agent Schema is separate. It needs no key and describes public content only.
 

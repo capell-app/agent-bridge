@@ -19,6 +19,7 @@ use Capell\AgentBridge\Contracts\McpV1ReadCapabilityContributor;
 use Capell\AgentBridge\Extenders\AgentBridgeUserSchemaExtender;
 use Capell\AgentBridge\Filament\Header\AskCapellAiHeaderMenuItem;
 use Capell\AgentBridge\Filament\Pages\CapellAgentBridgePromptBuilderPage;
+use Capell\AgentBridge\Health\AgentBridgeConnectivityDoctorCheck;
 use Capell\AgentBridge\Livewire\PromptBuilderToolbarAction;
 use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
 use Capell\AgentBridge\Models\CapellAgentBridgeConfirmation;
@@ -32,7 +33,9 @@ use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Support\Privacy\AgentBridgePrivacyContributor;
 use Capell\AgentBridge\Tools\Boost\ListBoostCapabilitiesToolAdapter;
 use Capell\AgentBridge\Tools\Boost\PreviewBoostCapabilityToolAdapter;
+use Capell\AgentBridge\Upgrade\RetireAgentBridgeProRecordUpgradeTask;
 use Capell\Core\Actions\Install\RegisterProviderCommandsInCurrentProcessAction;
+use Capell\Core\Contracts\DoctorCheck;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Packages\RegistersInstalledRuntime;
 use Capell\Core\Support\Packages\RouteGroupIsolation;
@@ -60,11 +63,11 @@ final class AgentBridgeServiceProvider extends ServiceProvider
     #[Override]
     public function register(): void
     {
-
         $this->mergeConfigFrom(__DIR__ . '/../../config/capell-agent-bridge.php', 'capell-agent-bridge');
         $this->loadTranslationsFrom(__DIR__ . '/../../resources/lang', 'capell-agent-bridge');
 
         $this->registerInstalledRuntime(self::$packageName);
+        $this->app->tag([RetireAgentBridgeProRecordUpgradeTask::class], RetireAgentBridgeProRecordUpgradeTask::TAG);
     }
 
     public function boot(): void
@@ -94,6 +97,7 @@ final class AgentBridgeServiceProvider extends ServiceProvider
         $this->registerTaggedCapabilityProviders();
         $this->registerCommands();
         $this->registerPrivacyContributors();
+        $this->app->tag([AgentBridgeConnectivityDoctorCheck::class], DoctorCheck::TAG);
     }
 
     /**
