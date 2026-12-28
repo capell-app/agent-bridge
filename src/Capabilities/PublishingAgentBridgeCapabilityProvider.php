@@ -16,6 +16,7 @@ use Capell\AgentBridge\Data\Capabilities\ClonePageCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\InstallPackageCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\PageRollbackCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\TransitionPagePublicationCapabilityInputData;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityCommandPatternData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Data\CapabilityResultData;
@@ -25,6 +26,7 @@ use Capell\AgentBridge\Support\AdminTools\AdminAgentToolCapabilities;
 use Capell\AgentBridge\Support\AgentBridgePolicyAuthorizer;
 use Capell\AgentBridge\Support\CapabilitySchemas;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
+use Capell\Core\Models\Page;
 use Override;
 
 /**
@@ -87,6 +89,7 @@ final class PublishingAgentBridgeCapabilityProvider implements CapellAgentBridge
                     phrase: (string) __('capell-agent-bridge::admin.command_pattern_cache_clear'),
                 ),
             ],
+            access: CapabilityAccessData::noRecords(),
         ));
     }
 
@@ -118,6 +121,7 @@ final class PublishingAgentBridgeCapabilityProvider implements CapellAgentBridge
                     required: ['page'],
                 ),
             ],
+            access: CapabilityAccessData::eachRecord(Page::class, 'replicate'),
         ));
     }
 
@@ -198,6 +202,7 @@ final class PublishingAgentBridgeCapabilityProvider implements CapellAgentBridge
                             : ['page', $definition['time_field']],
                     ),
                 ],
+                access: CapabilityAccessData::eachRecord(Page::class, 'update'),
             ));
         }
     }
@@ -235,6 +240,7 @@ final class PublishingAgentBridgeCapabilityProvider implements CapellAgentBridge
                     required: ['page', 'version'],
                 ),
             ],
+            access: CapabilityAccessData::eachRecord(Page::class, 'update'),
         ));
     }
 
@@ -273,6 +279,7 @@ final class PublishingAgentBridgeCapabilityProvider implements CapellAgentBridge
                     required: ['package'],
                 ),
             ],
+            access: CapabilityAccessData::noRecords(),
         ));
     }
 

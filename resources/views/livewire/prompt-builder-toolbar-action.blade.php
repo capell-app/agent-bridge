@@ -245,12 +245,14 @@
                         >
                             {{ __('capell-agent-bridge::admin.delete_saved') }}
                         </button>
-                        <a
-                            href="{{ $deepLinkUrl }}"
-                            class="rounded-md border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-                        >
-                            {{ __('capell-agent-bridge::admin.open_full_page') }}
-                        </a>
+                        @if ($deepLinkUrl !== null)
+                            <a
+                                href="{{ $deepLinkUrl }}"
+                                class="rounded-md border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                            >
+                                {{ __('capell-agent-bridge::admin.open_full_page') }}
+                            </a>
+                        @endif
                     </div>
 
                     <label class="space-y-1">

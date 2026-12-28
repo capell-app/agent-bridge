@@ -12,6 +12,10 @@ final class PromptBuilderAdminTool implements AdminToolItem
 {
     public function render(): string
     {
+        if (! CapellAgentBridgePromptBuilderPage::canAccess()) {
+            return '';
+        }
+
         return Blade::render(
             <<<'BLADE'
                 <a

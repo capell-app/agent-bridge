@@ -11,6 +11,7 @@ use Capell\AgentBridge\Data\CapabilityInvocationData;
 use Capell\AgentBridge\Data\CapabilityResultData;
 use Capell\AgentBridge\Support\AgentBridgeContentLock;
 use Capell\AgentBridge\Support\AgentBridgePageAccess;
+use Capell\AgentBridge\Support\AgentBridgePageHistory;
 use Capell\AgentBridge\Support\AgentBridgePageRevertPoints;
 use Capell\AgentBridge\Support\AgentBridgeRecordResolver;
 use Capell\AgentBridge\Support\AgentBridgeValue;
@@ -23,6 +24,7 @@ use Capell\Core\EventSourcing\Rollback\RollbackFieldChangeData;
 use Capell\Core\EventSourcing\Rollback\RollbackIssueData;
 use Capell\Core\EventSourcing\Rollback\RollbackPreviewData;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\DB;
@@ -66,6 +68,11 @@ final class ApplyPageRollbackCapabilityAction implements CapellAgentBridgeCapabi
         [$confirmedPageId, $confirmedVersion] = $this->confirmedPreview($invocation);
 
         return DB::transaction(function () use ($invocation, $page, $payload, $confirmedPageId, $confirmedVersion): CapabilityResultData {
+            // Before the page is locked: asked for later, the turn could wait for somebody who waits for this page.
+            if (class_exists(PageTreeLock::class)) {
+                PageTreeLock::run(DB::connection(), static fn (): bool => true);
+            }
+
             // Lock the page before reading its version, so a save made after this check
             // cannot be overwritten by the restore.
             $locked = Page::query()->whereKey($page->getKey())->lockForUpdate()->first();
@@ -87,7 +94,8 @@ final class ApplyPageRollbackCapabilityAction implements CapellAgentBridgeCapabi
 
             resolve(AgentBridgeContentLock::class)->hold($locked, $invocation->user, function () use ($locked, $payload): void {
                 try {
-                    ApplyRollbackAction::run($locked, $payload->version);
+                    // The preview the person confirmed says when the version brings back only part of the page.
+                    ApplyRollbackAction::run($locked, $payload->version, acceptPartial: true);
                 } catch (RollbackBlocked $rollbackBlocked) {
                     throw ValidationException::withMessages([
                         'version' => $this->issueMessages($rollbackBlocked->issues) ?: [__('capell-agent-bridge::admin.page_rollback_unavailable')],
@@ -147,13 +155,7 @@ final class ApplyPageRollbackCapabilityAction implements CapellAgentBridgeCapabi
      */
     private function authorizeRestore(?Authenticatable $user, Page $page): void
     {
-        $signedIn = auth()->user();
-
-        $allowed = $user instanceof Authenticatable
-            && $signedIn instanceof Authenticatable
-            && $signedIn::class === $user::class
-            && AgentBridgeValue::identifier($signedIn->getAuthIdentifier(), 'Signed-in user') === AgentBridgeValue::identifier($user->getAuthIdentifier(), 'User auth identifier')
-            && resolve(EventSourcedRestoreAccess::class)->allowsRestore($page);
+        $allowed = AgentBridgePageAccess::isSignedIn($user) && resolve(EventSourcedRestoreAccess::class)->allowsRestore($page);
 
         throw_unless($allowed, AuthorizationException::class, (string) __('capell-agent-bridge::admin.page_rollback_forbidden'));
     }
@@ -165,6 +167,8 @@ final class ApplyPageRollbackCapabilityAction implements CapellAgentBridgeCapabi
         throw_if($version >= $currentVersion, ValidationException::withMessages([
             'version' => __('capell-agent-bridge::admin.page_rollback_version_not_earlier', ['current' => $currentVersion]),
         ]));
+
+        resolve(AgentBridgePageHistory::class)->assertHasVersion($page, $version, 'version');
 
         return $currentVersion;
     }

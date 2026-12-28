@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\AgentBridge\Support;
 
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
@@ -95,13 +96,13 @@ final class AgentBridgePagePresenter
             return $coreUrl;
         }
 
-        $routeName = 'filament.admin.resources.pages.edit';
+        $routeName = 'filament.' . AdminPanelEntrypoint::panel() . '.resources.pages.edit';
 
         if (Route::has($routeName)) {
             return route($routeName, ['record' => $page->getKey()]);
         }
 
-        $adminPath = trim(AgentBridgeValue::string(config('capell-admin.path', 'admin'), 'Admin path'), '/');
+        $adminPath = AdminPanelEntrypoint::panelPath();
 
         return url(sprintf(
             '/%s/pages/%s/edit',

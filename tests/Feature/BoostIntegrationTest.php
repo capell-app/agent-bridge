@@ -74,25 +74,28 @@ it('refuses to call the catalogue tool through Boost when Agent Bridge is disabl
         ->and(data_get($response, 'error.message'))->toBe('Tool [capell-list-capabilities] not found.');
 });
 
-it('returns a capability preview through Boost tools/call', function (): void {
+it('previews a command that visitors may run through Boost tools/call', function (): void {
     $payload = boostToolPayload(requestBoostMcp('tools/call', [
         'name' => 'capell-preview-capability',
-        'arguments' => ['capability' => 'capell.fixture.read', 'payload' => ['name' => 'Boost example']],
+        'arguments' => ['capability' => 'capell.fixture.public-read', 'payload' => ['name' => 'Boost example']],
     ]));
 
     expect(data_get($payload, 'mode'))->toBe('preview')
-        ->and(data_get($payload, 'capability'))->toBe('capell.fixture.read')
+        ->and(data_get($payload, 'capability'))->toBe('capell.fixture.public-read')
         ->and(data_get($payload, 'preview.ok'))->toBeTrue()
         ->and(data_get($payload, 'preview.message'))->toBe('Previewed fake capability.')
         ->and(data_get($payload, 'preview.data.payload'))->toBe(['name' => 'Boost example']);
 });
 
-it('returns an MCP tool error for a preview requiring an authenticated user', function (): void {
+it('refuses to preview any other command through Boost, where nobody is signed in', function (string $capability, array $payload): void {
     $response = requestBoostMcp('tools/call', [
         'name' => 'capell-preview-capability',
-        'arguments' => ['capability' => 'capell.packages.search', 'payload' => ['query' => 'agent-bridge']],
+        'arguments' => ['capability' => $capability, 'payload' => $payload],
     ]);
 
     expect(data_get($response, 'result.isError'))->toBeTrue()
-        ->and(data_get($response, 'result.content.0.text'))->toBe('Capability [capell.packages.search] needs an authenticated user.');
-});
+        ->and(data_get($response, 'result.content.0.text'))->toBe('An authenticated Capell user is required for this operation.');
+})->with([
+    'a read of site records' => ['capell.fixture.read', ['name' => 'Boost example']],
+    'a command with its own permission' => ['capell.packages.search', ['query' => 'agent-bridge']],
+]);

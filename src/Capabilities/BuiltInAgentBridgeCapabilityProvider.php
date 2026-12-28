@@ -36,6 +36,7 @@ use Capell\AgentBridge\Data\Capabilities\SearchSitesCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\SiteReferenceCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\UpdateDraftPageCapabilityInputData;
 use Capell\AgentBridge\Data\Capabilities\UploadMediaCapabilityInputData;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityCommandPatternData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Data\CapabilityResultData;
@@ -44,6 +45,9 @@ use Capell\AgentBridge\Enums\CapabilityServerEnum;
 use Capell\AgentBridge\Support\AdminTools\AdminAgentToolCapabilities;
 use Capell\AgentBridge\Support\CapabilitySchemas;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
+use Capell\Core\Models\Media;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 
 final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCapabilityProvider
 {
@@ -87,6 +91,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
                     required: ['query'],
                 ),
             ],
+            access: CapabilityAccessData::eachRecord(Page::class, 'view'),
         ));
 
         $registry->register(new CapabilityData(
@@ -116,6 +121,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
                     required: ['page'],
                 ),
             ],
+            access: CapabilityAccessData::eachRecord(Page::class, 'view'),
         ));
 
         $registry->register(new CapabilityData(
@@ -151,6 +157,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
                     required: ['page'],
                 ),
             ],
+            access: CapabilityAccessData::eachRecord(Page::class, 'view'),
         ));
 
         $registry->register(new CapabilityData(
@@ -172,6 +179,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
             intents: $this->translationList('capability_intents.pages_authoring_options'),
             examples: $this->translationList('capability_examples.pages_authoring_options'),
             discoveryPriority: 75,
+            access: CapabilityAccessData::eachRecord(Page::class, 'create'),
         ));
 
         $registry->register(new CapabilityData(
@@ -201,6 +209,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
                     required: ['page'],
                 ),
             ],
+            access: CapabilityAccessData::eachRecord(Page::class, 'view'),
         ));
     }
 
@@ -229,6 +238,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
             intents: $this->translationList('capability_intents.pages_versions'),
             examples: $this->translationList('capability_examples.pages_versions'),
             discoveryPriority: 60,
+            access: CapabilityAccessData::eachRecord(Page::class, 'view'),
         ));
 
         $registry->register(new CapabilityData(
@@ -250,6 +260,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
             intents: $this->translationList('capability_intents.pages_compare_versions'),
             examples: $this->translationList('capability_examples.pages_compare_versions'),
             discoveryPriority: 58,
+            access: CapabilityAccessData::eachRecord(Page::class, 'view'),
         ));
 
         $registry->register(new CapabilityData(
@@ -271,6 +282,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
             intents: $this->translationList('capability_intents.pages_preview_rollback'),
             examples: $this->translationList('capability_examples.pages_preview_rollback'),
             discoveryPriority: 56,
+            access: CapabilityAccessData::eachRecord(Page::class, 'view'),
         ));
     }
 
@@ -302,6 +314,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
                     required: ['name'],
                 ),
             ],
+            access: CapabilityAccessData::eachRecord(Page::class, 'create'),
         ));
 
         $registry->register(new CapabilityData(
@@ -323,6 +336,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
             examples: $this->translationList('capability_examples.pages_update'),
             discoveryPriority: 85,
             commandPatterns: $this->pageFieldUpdatePatterns(),
+            access: CapabilityAccessData::eachRecord(Page::class, 'update'),
         ));
     }
 
@@ -355,6 +369,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
                     fields: ['query' => ['query']],
                 ),
             ],
+            access: CapabilityAccessData::noRecords(),
         ));
 
         $registry->register(new CapabilityData(
@@ -385,6 +400,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
                     required: ['package'],
                 ),
             ],
+            access: CapabilityAccessData::noRecords(),
         ));
     }
 
@@ -416,6 +432,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
                     fields: ['query' => ['query']],
                 ),
             ],
+            access: CapabilityAccessData::eachRecord(Site::class, 'view'),
         ));
 
         $registry->register(new CapabilityData(
@@ -445,6 +462,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
                     required: ['site'],
                 ),
             ],
+            access: CapabilityAccessData::eachRecord(Site::class, 'view'),
         ));
 
         $registry->register(new CapabilityData(
@@ -466,6 +484,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
             intents: $this->translationList('capability_intents.sites_structure'),
             examples: $this->translationList('capability_examples.sites_structure'),
             discoveryPriority: 72,
+            access: CapabilityAccessData::eachRecord(Site::class, 'view'),
         ));
 
         $registry->register(new CapabilityData(
@@ -501,6 +520,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
                     required: ['site'],
                 ),
             ],
+            access: CapabilityAccessData::eachRecord(Site::class, 'view'),
         ));
     }
 
@@ -522,6 +542,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
             auditEvent: 'capell_agent-bridge.media.upload',
             category: 'media',
             discoveryPriority: 80,
+            access: CapabilityAccessData::eachRecord(Media::class, 'create'),
         ));
     }
 

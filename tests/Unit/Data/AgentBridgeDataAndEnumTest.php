@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Data\CapabilityInvocationData;
 use Capell\AgentBridge\Data\CapabilityResultData;
@@ -10,6 +11,7 @@ use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
 use Capell\AgentBridge\Health\AgentBridgeHealthCheck;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
+use Capell\Core\Models\Page;
 
 it('serializes capability definitions into agent payloads', function (): void {
     $capability = new CapabilityData(
@@ -29,6 +31,7 @@ it('serializes capability definitions into agent payloads', function (): void {
         supportsPreview: false,
         requiresConfirmation: false,
         auditEvent: 'site.fake',
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     );
 
     expect($capability->needsConfirmation())->toBeTrue()
@@ -67,6 +70,7 @@ it('checks client scopes and carries invocation context', function (): void {
         risk: CapabilityRiskEnum::Read,
         actionClass: FakeCapabilityAction::class,
         requiresConfirmation: false,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     );
     $client = new AuthenticatedAgentBridgeClientData(
         tokenId: 12,

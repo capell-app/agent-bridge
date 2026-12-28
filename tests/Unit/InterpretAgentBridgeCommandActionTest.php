@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\AgentBridge\Actions\InterpretAgentBridgeCommandAction;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityCommandPatternData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
@@ -10,6 +11,7 @@ use Capell\AgentBridge\Enums\CapabilityServerEnum;
 use Capell\AgentBridge\Enums\CommandInterpretationOutcomeEnum;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
+use Capell\Core\Models\Page;
 
 it('turns common voice and text requests into exact capability plans', function (
     string $command,
@@ -169,6 +171,7 @@ it('interprets a contributor-defined pattern from an extension capability', func
                     required: ['newsletter', 'send_at'],
                 ),
             ],
+            access: CapabilityAccessData::eachRecord(Page::class, 'view'),
         ),
     ]);
 
@@ -268,5 +271,6 @@ function fakeCapability(
         category: 'general',
         intents: $intents,
         commandPatterns: $patterns,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     );
 }

@@ -5,9 +5,9 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "4574d2530aadb13aff487a362acba862375d93cd",
+                "commit": "be4a49890ec835b8dc0eda972d9a064f722309da",
                 "providers": {
-                    "Providers/AgentBridgeServiceProvider.php": "4ef8c0a04e153c3630a9c2ccb4ca16c0494708f24c44d1fa2ab61f9728843645",
+                    "Providers/AgentBridgeServiceProvider.php": "63e756c474e0109a8caf81f19cfd5b4545977147dce8f28672d88067221785bb",
                     "Providers/MigrationMetadataServiceProvider.php": "cb8b48ff8d8633c2882108fb68fa2dfde3de69421f0c84bed0cd4f4fbf3e0f38"
                 },
                 "configure": null
@@ -145,6 +145,11 @@
                 },
                 "gates": {
                     "capell-agent-bridge.clear-cache": [
+                        "<package>/src/Providers/AgentBridgeServiceProvider.php",
+                        "static Capell\\AgentBridge\\Providers\\AgentBridgeServiceProvider(mixed $user):bool source=9cb51436e9d63d6e76d0968e8757459a",
+                        []
+                    ],
+                    "capell-agent-bridge.global-admin": [
                         "<package>/src/Providers/AgentBridgeServiceProvider.php",
                         "static Capell\\AgentBridge\\Providers\\AgentBridgeServiceProvider(mixed $user):bool source=9cb51436e9d63d6e76d0968e8757459a",
                         []
@@ -336,9 +341,6 @@
                     "Capell\\Admin\\Support\\CapellAdminManager": {
                         "bootedAdminBridges": {
                             "capell-app/agent-bridge:Capell\\AgentBridge\\Bridges\\AgentBridgeAdminBridge": true
-                        },
-                        "suppressedExtensionPageNavigation": {
-                            "Capell\\AgentBridge\\Filament\\Pages\\CapellAgentBridgePromptBuilderPage": true
                         }
                     },
                     "Capell\\Admin\\Support\\Extensions\\ExtensionPageRegistry": {
@@ -353,6 +355,13 @@
                             "capell.admin.blueprints.read": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Blueprint"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\AdminTools\\InvokeAdminAgentToolCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.admin.blueprints_read",
                                     "category": "admin",
@@ -422,6 +431,13 @@
                             "capell.admin.blueprints.write": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": null,
+                                            "recordModel": null
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\AdminTools\\InvokeAdminAgentToolCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.admin.blueprints_write",
                                     "category": "admin",
@@ -483,7 +499,7 @@
                                         ],
                                         "type": "object"
                                     },
-                                    "policyAbility": null,
+                                    "policyAbility": "capell-agent-bridge.global-admin",
                                     "public": false,
                                     "requiredPackage": "capell-app/admin",
                                     "requiresConfirmation": true,
@@ -496,6 +512,13 @@
                             "capell.admin.page.publish": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "update",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\AdminTools\\InvokeAdminAgentToolCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.admin.page_publish",
                                     "category": "admin",
@@ -566,6 +589,13 @@
                             "capell.admin.page.schedule_publish": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "update",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\AdminTools\\InvokeAdminAgentToolCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.admin.page_schedule_publish",
                                     "category": "admin",
@@ -636,6 +666,13 @@
                             "capell.admin.page_agent_readiness.read": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\AdminTools\\InvokeAdminAgentToolCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.admin.page_agent_readiness_read",
                                     "category": "admin",
@@ -702,6 +739,13 @@
                             "capell.admin.page_draft.save": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "update",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\AdminTools\\InvokeAdminAgentToolCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.admin.page_draft_save",
                                     "category": "admin",
@@ -837,6 +881,13 @@
                             "capell.admin.page_properties.read": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\AdminTools\\InvokeAdminAgentToolCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.admin.page_properties_read",
                                     "category": "admin",
@@ -903,6 +954,13 @@
                             "capell.admin.page_properties.write": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "update",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\AdminTools\\InvokeAdminAgentToolCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.admin.page_properties_write",
                                     "category": "admin",
@@ -992,6 +1050,13 @@
                             "capell.admin.page_terms.write": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "update",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\AdminTools\\InvokeAdminAgentToolCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.admin.page_terms_write",
                                     "category": "admin",
@@ -1066,6 +1131,13 @@
                             "capell.admin.settings.write": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": null,
+                                            "recordModel": null
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\AdminTools\\InvokeAdminAgentToolCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.admin.settings_write",
                                     "category": "admin",
@@ -1123,7 +1195,7 @@
                                         ],
                                         "type": "object"
                                     },
-                                    "policyAbility": null,
+                                    "policyAbility": "capell-agent-bridge.global-admin",
                                     "public": false,
                                     "requiredPackage": "capell-app/admin",
                                     "requiresConfirmation": true,
@@ -1136,6 +1208,13 @@
                             "capell.admin.site_agent_readiness.read": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Site"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\AdminTools\\InvokeAdminAgentToolCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.admin.site_agent_readiness_read",
                                     "category": "admin",
@@ -1197,6 +1276,13 @@
                             "capell.admin.structure.write": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "update",
+                                            "recordModel": "Capell\\Core\\Models\\Site"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\AdminTools\\InvokeAdminAgentToolCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.admin.structure_write",
                                     "category": "admin",
@@ -1282,6 +1368,13 @@
                             "capell.admin.term_properties.read": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Site"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\AdminTools\\InvokeAdminAgentToolCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.admin.term_properties_read",
                                     "category": "admin",
@@ -1348,6 +1441,13 @@
                             "capell.cache.clear": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": null,
+                                            "recordModel": null
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Cache\\ClearCapellCacheCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.cache.clear",
                                     "category": "system",
@@ -1420,6 +1520,13 @@
                             "capell.media.upload": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "create",
+                                            "recordModel": "Capell\\Core\\Models\\Media"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Media\\UploadMediaCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.media.upload",
                                     "category": "media",
@@ -1504,6 +1611,13 @@
                             "capell.packages.inspect": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": null,
+                                            "recordModel": null
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Packages\\InspectPackageCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.packages.inspect",
                                     "category": "packages",
@@ -1586,6 +1700,13 @@
                             "capell.packages.install": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": null,
+                                            "recordModel": null
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Packages\\InstallPackageCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.packages.install",
                                     "category": "packages",
@@ -1683,6 +1804,13 @@
                             "capell.packages.search": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": null,
+                                            "recordModel": null
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Packages\\SearchPackagesCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.packages.search",
                                     "category": "packages",
@@ -1788,6 +1916,13 @@
                             "capell.pages.authoring_options": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "create",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\ListPageAuthoringOptionsCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.authoring_options",
                                     "category": "pages",
@@ -1863,6 +1998,13 @@
                             "capell.pages.clone": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "replicate",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\ClonePageCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.clone",
                                     "category": "pages",
@@ -1993,6 +2135,13 @@
                             "capell.pages.compare_versions": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\ComparePageVersionsCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.compare_versions",
                                     "category": "pages",
@@ -2097,6 +2246,13 @@
                             "capell.pages.create_draft": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "create",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\CreateDraftPageCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.create_draft",
                                     "category": "pages",
@@ -2255,6 +2411,13 @@
                             "capell.pages.inspect": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\InspectPageCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.inspect",
                                     "category": "pages",
@@ -2365,6 +2528,13 @@
                             "capell.pages.inspect_readiness": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\InspectPagePublishingReadinessCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.inspect_readiness",
                                     "category": "pages",
@@ -2470,6 +2640,13 @@
                             "capell.pages.open_editor": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\OpenPageEditorCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.open_editor",
                                     "category": "pages",
@@ -2585,6 +2762,13 @@
                             "capell.pages.preview_rollback": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\PreviewPageRollbackCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.preview_rollback",
                                     "category": "pages",
@@ -2684,6 +2868,13 @@
                             "capell.pages.publish_now": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "update",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\TransitionPagePublicationCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.publish_now",
                                     "category": "publishing",
@@ -2789,6 +2980,13 @@
                             "capell.pages.revert_to_draft": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "update",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\TransitionPagePublicationCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.revert_to_draft",
                                     "category": "publishing",
@@ -2894,6 +3092,13 @@
                             "capell.pages.rollback": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "update",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\ApplyPageRollbackCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.rollback",
                                     "category": "publishing",
@@ -3007,6 +3212,13 @@
                             "capell.pages.schedule_publish": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "update",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\TransitionPagePublicationCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.schedule_publish",
                                     "category": "publishing",
@@ -3122,6 +3334,13 @@
                             "capell.pages.schedule_unpublish": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "update",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\TransitionPagePublicationCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.schedule_unpublish",
                                     "category": "publishing",
@@ -3239,6 +3458,13 @@
                             "capell.pages.search": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\SearchPagesCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.search",
                                     "category": "pages",
@@ -3344,6 +3570,13 @@
                             "capell.pages.unpublish": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "update",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\TransitionPagePublicationCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.unpublish",
                                     "category": "publishing",
@@ -3449,6 +3682,13 @@
                             "capell.pages.update_draft": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "update",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\UpdateDraftPageCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.update_draft",
                                     "category": "pages",
@@ -3623,6 +3863,13 @@
                             "capell.pages.versions": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Page"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Pages\\ListPageVersionsCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.pages.versions",
                                     "category": "pages",
@@ -3724,6 +3971,13 @@
                             "capell.sites.inspect": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Site"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Sites\\InspectSiteCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.sites.inspect",
                                     "category": "sites",
@@ -3811,6 +4065,13 @@
                             "capell.sites.open_editor": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Site"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Sites\\OpenSiteEditorCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.sites.open_editor",
                                     "category": "sites",
@@ -3909,6 +4170,13 @@
                             "capell.sites.search": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Site"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Sites\\SearchSitesCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.sites.search",
                                     "category": "sites",
@@ -3995,6 +4263,13 @@
                             "capell.sites.structure": [
                                 "Capell\\AgentBridge\\Data\\CapabilityData",
                                 {
+                                    "access": [
+                                        "Capell\\AgentBridge\\Data\\CapabilityAccessData",
+                                        {
+                                            "recordAbility": "view",
+                                            "recordModel": "Capell\\Core\\Models\\Site"
+                                        }
+                                    ],
                                     "actionClass": "Capell\\AgentBridge\\Actions\\Sites\\InspectSiteStructureCapabilityAction",
                                     "auditEvent": "capell_agent-bridge.sites.structure",
                                     "category": "sites",

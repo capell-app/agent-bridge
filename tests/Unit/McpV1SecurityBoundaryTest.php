@@ -6,6 +6,7 @@ use Capell\AgentBridge\Actions\CreateAgentBridgeTokenAction;
 use Capell\AgentBridge\Actions\InvokeAgentBridgeMcpV1CapabilityAction;
 use Capell\AgentBridge\Capabilities\BuiltInAgentBridgeCapabilityProvider;
 use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
@@ -14,6 +15,7 @@ use Capell\AgentBridge\Support\AgentBridgeMcpV1Policy;
 use Capell\AgentBridge\Support\AgentBridgeValue;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\User;
+use Capell\Core\Models\Page;
 use Illuminate\Auth\Access\AuthorizationException;
 
 /** @param list<string> $scopes */
@@ -245,6 +247,7 @@ it('rejects counterfeit risk confirmation preview and schema metadata', function
             intents: $original->intents,
             examples: $original->examples,
             discoveryPriority: $original->discoveryPriority,
+            access: CapabilityAccessData::eachRecord(Page::class, 'view'),
         );
         $registry = new CapellAgentBridgeCapabilityRegistry;
         $registry->register($counterfeit);

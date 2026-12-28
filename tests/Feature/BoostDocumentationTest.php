@@ -2,13 +2,16 @@
 
 declare(strict_types=1);
 
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\RecordingCapabilityAction;
+use Capell\AgentBridge\Tests\Fixtures\User;
 use Capell\AgentBridge\Tools\Boost\ListBoostCapabilitiesTool;
 use Capell\AgentBridge\Tools\Boost\PreviewBoostCapabilityTool;
+use Capell\Core\Models\Page;
 use Laravel\Mcp\Request;
 
 function boostWorkflowCapability(string $key, CapabilityServerEnum $server, CapabilityRiskEnum $risk): CapabilityData
@@ -21,6 +24,7 @@ function boostWorkflowCapability(string $key, CapabilityServerEnum $server, Capa
         server: $server,
         risk: $risk,
         actionClass: RecordingCapabilityAction::class,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     );
 }
 
@@ -48,7 +52,8 @@ it('lists only capabilities visible on the site server for the local agent', fun
         ->and(data_get($content, 'confirmation'))->toContain('authenticated Capell Site Agent Bridge');
 });
 
-it('previews a read capability for the local agent without executing it', function (): void {
+it('previews a read capability for the signed-in local agent without executing it', function (): void {
+    $this->actingAs(new User(['name' => 'Local developer']));
     $registry = new CapellAgentBridgeCapabilityRegistry;
     $registry->register(boostWorkflowCapability('capell.test.read', CapabilityServerEnum::Site, CapabilityRiskEnum::Read));
 

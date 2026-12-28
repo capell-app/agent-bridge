@@ -132,11 +132,13 @@ final class AgentBridgeServiceProvider extends ServiceProvider
 
     private function registerPolicyAbilities(): void
     {
-        Gate::define(
-            AgentBridgePolicyAuthorizer::CLEAR_CACHE_ABILITY,
-            static fn (mixed $user): bool => $user instanceof Authenticatable
-                && resolve(AgentBridgePolicyAuthorizer::class)->isGlobalAdmin($user),
-        );
+        foreach ([AgentBridgePolicyAuthorizer::CLEAR_CACHE_ABILITY, AgentBridgePolicyAuthorizer::GLOBAL_ADMIN_ABILITY] as $ability) {
+            Gate::define(
+                $ability,
+                static fn (mixed $user): bool => $user instanceof Authenticatable
+                    && resolve(AgentBridgePolicyAuthorizer::class)->isGlobalAdmin($user),
+            );
+        }
     }
 
     private function registerModels(): void

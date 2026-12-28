@@ -11,18 +11,25 @@ use Capell\AgentBridge\Data\CapabilityInvocationData;
 use Capell\AgentBridge\Exceptions\AgentBridgeMcpV1ContentLockedException;
 use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
 use Capell\AgentBridge\Support\AgentBridgeMcpV1Policy;
+use Capell\AgentBridge\Support\AgentBridgePageHistory;
 use Capell\AgentBridge\Support\AgentBridgePageRevertPoints;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\SiteAssignedUser;
+use Capell\AgentBridge\Tests\Support\PageCopyInWorkspace;
 use Capell\Core\Actions\ContentLocks\AcquireContentLockAction;
 use Capell\Core\EventSourcing\Aggregates\PageAggregate;
+use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\EventSourcing\Serializers\PageStateSerializer;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\Translation;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Gate as AccessGate;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -115,8 +122,17 @@ it('restores the chosen version once an admin previews and confirms it, and reco
         ->and($page->refresh()->name)->toBe('Later title')
         ->and(AgentBridgePageRevertPoints::currentVersion($page))->toBe($versionBefore);
 
+    $touched = [];
+    DB::listen(static function (QueryExecuted $query) use (&$touched): void {
+        if (preg_match('/site_domain_claim_locks|(?:update|delete from) ["`]pages["`]/', $query->sql, $found) === 1) {
+            $touched[] = $found[0];
+        }
+    });
+
     $confirmed = ConfirmAgentBridgeAdminCapabilityAction::run(pageRollbackToken($preview), $admin);
 
+    // The turn in the page tree comes before the page is held, or the two could wait for each other.
+    expect($touched[0] ?? null)->toBe('site_domain_claim_locks');
     expect($confirmed['mode'])->toBe('confirmed')
         ->and($page->refresh()->name)->toBe('Original title')
         ->and(AgentBridgePageRevertPoints::currentVersion($page))->toBe($versionBefore + 1);
@@ -309,4 +325,80 @@ it('restores only the previewed page when a rename points its reference at anoth
         ->toThrow(ValidationException::class, __('capell-agent-bridge::admin.page_rollback_changed_since_preview'))
         ->and($other->refresh()->name)->toBe('Pricing')
         ->and(AgentBridgePageRevertPoints::currentVersion($other))->toBe($otherVersion);
+});
+
+it('refuses to restore the page to a version of its copy in a workspace', function (): void {
+    [$page] = pageRollbackFixture();
+    PageCopyInWorkspace::save($page, 'Copy in a workspace');
+    $copyVersion = resolve(RollbackService::class)->currentVersion($page->aggregateUuid());
+    $page->forceFill(['name' => 'Latest title'])->save();
+
+    expect(fn (): array => previewPageRollback($page, $copyVersion, pageRollbackAdmin()))
+        ->toThrow(ValidationException::class, sprintf('Version %d of this page is not available', $copyVersion))
+        ->and($page->refresh()->name)->toBe('Latest title');
+});
+
+it('compares a version that does not say whose it is for the person signed in, when they may restore it', function (): void {
+    [$page, $originalVersion] = pageRollbackFixture();
+    PageCopyInWorkspace::becomesPossible();
+    PageCopyInWorkspace::forgetWhoseVersionsAre($page, $originalVersion);
+    $admin = pageRollbackAdmin();
+    $compare = static fn (SiteAssignedUser $user): array => PreviewAgentBridgeAdminCapabilityAction::run(
+        capabilityKey: 'capell.pages.compare_versions',
+        payload: ['page_id' => $page->getKey(), 'from' => $originalVersion],
+        user: $user,
+    );
+    $refusal = sprintf('Version %d of this page is not available', $originalVersion);
+    test()->actingAs($admin);
+
+    expect(data_get($compare($admin), 'result.data.changes.0'))->toMatchArray(['path' => 'name', 'before' => 'Original title', 'after' => 'Later title'])
+        // Core reads the rights of whoever is signed in, and those are not this person's.
+        ->and(fn (): array => $compare(pageRollbackAdmin('somebody-else@example.test')))->toThrow(ValidationException::class, $refusal);
+
+    pageRollbackGate(rollback: false);
+
+    expect(fn (): array => $compare($admin))->toThrow(ValidationException::class, $refusal);
+});
+
+it('undoes a restore although a copy of the page was saved before it and after it', function (bool $recordedEarlier): void {
+    // Bug caught: the undo went back to the version of the copy, or was refused because the copy had been saved since.
+    [$page, $originalVersion] = pageRollbackFixture();
+    $admin = pageRollbackAdmin();
+    $own = AgentBridgePageRevertPoints::currentVersion($page);
+    PageCopyInWorkspace::save($page, 'Copy in a workspace');
+    $copyVersion = resolve(RollbackService::class)->currentVersion($page->aggregateUuid());
+
+    ConfirmAgentBridgeAdminCapabilityAction::run(pageRollbackToken(previewPageRollback($page, $originalVersion, $admin)), $admin);
+    $entry = CapellAgentBridgeAuditEntry::query()->where('event', 'capell_agent-bridge.pages.rollback')->sole();
+    expect($page->refresh()->name)->toBe('Original title')
+        ->and($entry->revert_point)->toMatchArray(['version_before' => $own, 'version_after' => $copyVersion + 1]);
+
+    if ($recordedEarlier) {
+        $entry->forceFill(['revert_point' => array_replace((array) $entry->revert_point, ['version_before' => $copyVersion])])->save();
+    }
+
+    PageCopyInWorkspace::save($page, 'Copy saved again');
+    RevertAgentBridgeAuditEntryAction::run($entry->refresh(), $admin);
+
+    expect($page->refresh()->name)->toBe('Later title');
+})->with(['recorded now' => false, 'recorded by an earlier release' => true]);
+
+it('restores a version without words once the person has seen that the words stay', function (): void {
+    [$page] = pageRollbackFixture();
+    $state = resolve(RollbackService::class)->targetStateAt($page->aggregateUuid(), AgentBridgePageRevertPoints::currentVersion($page));
+    $translation = Translation::factory()->translatable($page)->language(Language::query()->firstOrFail())->createOne(['title' => 'Words that stay']);
+    PageAggregate::retrieve($page->aggregateUuid())->recordRevision(array_replace_recursive($state, ['attributes' => ['name' => 'Without words']]))->persist();
+    $version = AgentBridgePageRevertPoints::currentVersion($page);
+    $page->refresh()->forceFill(['name' => 'Latest title'])->save();
+    $admin = pageRollbackAdmin();
+
+    $preview = previewPageRollback($page, $version, $admin);
+    ConfirmAgentBridgeAdminCapabilityAction::run(pageRollbackToken($preview), $admin);
+
+    expect(data_get($preview, 'preview.warnings'))->toBe([__('capell::message.version_without_words')])
+        ->and($page->refresh()->name)->toBe('Without words')
+        ->and($page->translations()->sole()->is($translation))->toBeTrue()
+        ->and($translation->refresh()->title)->toBe('Words that stay')
+        // Its words are not those of the version it went back to, so what it shows now is the restore itself.
+        ->and(resolve(AgentBridgePageHistory::class)->liveVersion($page))->toBe(AgentBridgePageRevertPoints::currentVersion($page));
 });

@@ -8,6 +8,7 @@ use Capell\AgentBridge\Actions\Pages\CreateDraftPageCapabilityAction;
 use Capell\AgentBridge\Capabilities\BuiltInAgentBridgeCapabilityProvider;
 use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
 use Capell\AgentBridge\Data\Capabilities\CreateDraftPageCapabilityInputData;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Data\CapabilityResultData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
@@ -33,6 +34,7 @@ use Capell\AgentBridge\Tools\Site\QuerySiteAuditEntriesTool;
 use Capell\AgentBridge\Tools\Site\RunSiteCapabilityTool;
 use Capell\AgentBridge\Tools\Site\SuggestSiteCapabilitiesTool;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\Page;
 use Composer\InstalledVersions;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\ResponseFactory;
@@ -47,6 +49,7 @@ it('lists boost capabilities visible through the site server', function (): void
         server: CapabilityServerEnum::Site,
         risk: CapabilityRiskEnum::Read,
         actionClass: FakeCapabilityAction::class,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     $response = (new ListBoostCapabilitiesTool)->handle($registry);
@@ -60,6 +63,7 @@ it('lists boost capabilities visible through the site server', function (): void
 });
 
 it('previews a boost capability through the registry', function (): void {
+    $this->actingAs(new User(['name' => 'Local developer']));
     $registry = new CapellAgentBridgeCapabilityRegistry;
     $registry->register(new CapabilityData(
         key: 'capell.fake.preview',
@@ -69,6 +73,7 @@ it('previews a boost capability through the registry', function (): void {
         server: CapabilityServerEnum::Site,
         risk: CapabilityRiskEnum::Read,
         actionClass: FakeCapabilityAction::class,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     $response = (new PreviewBoostCapabilityTool)->handle(
@@ -192,6 +197,7 @@ it('suggests scoped site capabilities from a natural language request', function
         category: 'pages',
         intents: ['clone page', 'copy page'],
         examples: ['Clone the About page.'],
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     app()->instance(CapellAgentBridgeCapabilityRegistry::class, $registry);
 
@@ -293,6 +299,7 @@ it('denies non-v1 capabilities before previewing them for authenticated clients'
         server: CapabilityServerEnum::Site,
         risk: CapabilityRiskEnum::High,
         actionClass: FakeCapabilityAction::class,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     $user = User::query()->create([
@@ -341,6 +348,7 @@ it('rejects a counterfeit action registered under an allowlisted capability key'
         risk: CapabilityRiskEnum::Read,
         actionClass: FakeCapabilityAction::class,
         requiresConfirmation: false,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     $user = User::query()->create([
@@ -558,6 +566,7 @@ it('builds and renders a capability governance catalog', function (): void {
         actionClass: FakeCapabilityAction::class,
         requiredPackage: 'capell-app/fake',
         policyAbility: 'updateFake',
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     app()->instance(CapellAgentBridgeCapabilityRegistry::class, $registry);
@@ -595,6 +604,7 @@ it('exports a machine-readable MCP capability schema catalog', function (): void
         outputDataClass: CapabilityResultData::class,
         inputSchema: CapabilitySchemas::createDraftPageInput(),
         outputSchema: CapabilitySchemas::capabilityResultOutput(),
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     app()->instance(CapellAgentBridgeCapabilityRegistry::class, $registry);
@@ -634,6 +644,7 @@ it('resolves the capability registry through the facade', function (): void {
         server: CapabilityServerEnum::Site,
         risk: CapabilityRiskEnum::Read,
         actionClass: FakeCapabilityAction::class,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     expect(CapellAgentBridge::has('capell.fake.facade'))->toBeTrue();

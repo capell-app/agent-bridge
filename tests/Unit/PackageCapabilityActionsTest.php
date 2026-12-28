@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\AgentBridge\Actions\Packages\InspectPackageCapabilityAction;
 use Capell\AgentBridge\Actions\Packages\InstallPackageCapabilityAction;
 use Capell\AgentBridge\Actions\Packages\SearchPackagesCapabilityAction;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Data\CapabilityInvocationData;
 use Capell\AgentBridge\Data\CapabilityResultData;
@@ -15,6 +16,7 @@ use Capell\AgentBridge\Tests\Fixtures\User;
 use Capell\Core\Actions\Extensions\VerifyInstalledExtensionAction;
 use Capell\Core\Data\Extensions\ExtensionVerificationReportData;
 use Capell\Core\Enums\PackageTypeEnum;
+use Capell\Core\Models\Page;
 use Capell\Core\Support\CapellCoreManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
@@ -166,6 +168,7 @@ function packageInvocation(string $capabilityKey, array $payload): CapabilityInv
             server: CapabilityServerEnum::Site,
             risk: CapabilityRiskEnum::High,
             actionClass: FakeCapabilityAction::class,
+            access: CapabilityAccessData::eachRecord(Page::class, 'view'),
         ),
         payload: $payload,
         user: new User(['id' => 1, 'name' => 'Package admin']),

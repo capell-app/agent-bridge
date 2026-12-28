@@ -8,6 +8,7 @@ use Capell\AgentBridge\Actions\HashAgentBridgeIpAddressAction;
 use Capell\AgentBridge\Actions\InvokeAgentBridgeCapabilityPreviewAction;
 use Capell\AgentBridge\Actions\PruneAgentBridgeAuditEntriesAction;
 use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
@@ -16,6 +17,7 @@ use Capell\AgentBridge\Models\CapellAgentBridgeToken;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
 use Capell\AgentBridge\Tests\Fixtures\User;
+use Capell\Core\Models\Page;
 use Capell\Core\Support\TableName;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +46,7 @@ it('stores the previewed payload with secrets redacted, because confirming re-se
         server: CapabilityServerEnum::Site,
         risk: CapabilityRiskEnum::High,
         actionClass: FakeCapabilityAction::class,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     $user = retentionHardeningUser('confirmation-payload@example.test');
     $token = CreateAgentBridgeTokenAction::run($user, 'Client', ['capell.fake.write'])['token'];

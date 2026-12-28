@@ -6,7 +6,6 @@ namespace Capell\AgentBridge\Support;
 
 use Capell\AgentBridge\Data\AgentBridgeRevertPointData;
 use Capell\AgentBridge\Enums\AgentBridgeRevertKindEnum;
-use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\Models\Page;
 
 /**
@@ -18,9 +17,7 @@ final class AgentBridgePageRevertPoints
 {
     public static function currentVersion(Page $page): int
     {
-        $uuid = $page->uuid;
-
-        return is_string($uuid) && $uuid !== '' ? resolve(RollbackService::class)->currentVersion($uuid) : 0;
+        return resolve(AgentBridgePageHistory::class)->currentVersion($page);
     }
 
     public static function afterUpdate(Page $page, int $versionBefore): ?AgentBridgeRevertPointData

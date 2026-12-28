@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\AgentBridge\Actions\InvokeAgentBridgeCapabilityPreviewAction;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Data\CapabilityResultData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
@@ -11,6 +12,7 @@ use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
 use Capell\AgentBridge\Tools\Public\ListPublicCapabilitiesTool;
 use Capell\AgentBridge\Tools\Public\RunPublicCapabilityTool;
+use Capell\Core\Models\Page;
 use Illuminate\Auth\Access\AuthorizationException;
 use Laravel\Mcp\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -34,6 +36,7 @@ function makeCapability(
         actionClass: FakeCapabilityAction::class,
         requiresConfirmation: false,
         public: $public,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     );
 }
 
@@ -128,6 +131,7 @@ it('omits internal metadata from publicly listed capability payloads', function 
         requiresConfirmation: false,
         auditEvent: 'ai-creator.discovery.list_themes',
         public: true,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     app()->instance(CapellAgentBridgeCapabilityRegistry::class, $registry);
 

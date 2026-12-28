@@ -9,6 +9,7 @@ use Capell\AgentBridge\Actions\BuildAgentBridgePromptAction;
 use Capell\AgentBridge\Actions\Fixtures\PrepareAgentBridgeScreenshotAction;
 use Capell\AgentBridge\Actions\SaveAgentBridgePromptAction;
 use Capell\AgentBridge\Data\AgentBridgePromptData;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityCommandPatternData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
@@ -22,20 +23,27 @@ use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
 use Capell\AgentBridge\Models\CapellAgentBridgeConfirmation;
 use Capell\AgentBridge\Models\CapellAgentBridgeSavedPrompt;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
+use Capell\AgentBridge\Support\AdminTools\PromptBuilderAdminTool;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
 use Capell\AgentBridge\Tests\Fixtures\User;
+use Capell\Core\Models\Page;
 use Capell\Tests\Support\ScreenshotManifest;
 use Filament\Facades\Filament;
 use Filament\Panel;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use Sinnbeck\DomAssertions\Support\DomParser;
 use Workbench\App\Actions\AssertScreenshotFixtureEnvironmentAction;
 
 beforeEach(function (): void {
+    // The people in these tests may work with every kind of record; which roles may open the page is tested with the real ones.
+    Gate::before(static fn (User $user, string $ability): ?bool => in_array($ability, ['viewAny', 'create'], true) ? $user->name !== 'No rights' : null);
+
     $panel = Panel::make()
         ->id('admin')
         ->path('admin')
@@ -178,6 +186,8 @@ it('renders the AI command centre while retaining the reusable prompt builder', 
         ->assertSee(__('capell-agent-bridge::admin.command_heading'))
         ->assertSee(__('capell-agent-bridge::admin.command_suggestions_heading'))
         ->assertSee(__('capell-agent-bridge::admin.prompt_builder_title'))
+        // Without a column of its own on a phone, the form grows to its longest sentence, past the edge of the screen.
+        ->assertSeeHtml('class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.4fr)')
         ->assertSeeHtml('id="capell-ai-command"')
         ->assertSeeHtml('window.SpeechRecognition');
 });
@@ -211,6 +221,7 @@ it('plans commands and executes read and confirmed write capabilities from the a
         requiresConfirmation: false,
         category: 'general',
         intents: ['read fake state'],
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     $registry->register(new CapabilityData(
         key: 'capell.fake.write',
@@ -222,6 +233,7 @@ it('plans commands and executes read and confirmed write capabilities from the a
         actionClass: FakeCapabilityAction::class,
         category: 'general',
         intents: ['write fake state'],
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     $registry->register(new CapabilityData(
         key: 'capell.fake.open_page',
@@ -248,6 +260,7 @@ it('plans commands and executes read and confirmed write capabilities from the a
                 required: ['page'],
             ),
         ],
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     app()->instance(CapellAgentBridgeCapabilityRegistry::class, $registry);
 
@@ -297,6 +310,7 @@ it('communicates each interpretation outcome in translated copy without preselec
         actionClass: FakeCapabilityAction::class,
         category: 'general',
         intents: ['duplicate an existing page'],
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     $registry->register(new CapabilityData(
         key: 'capell.fake.alpha',
@@ -308,6 +322,7 @@ it('communicates each interpretation outcome in translated copy without preselec
         actionClass: FakeCapabilityAction::class,
         category: 'general',
         intents: ['archive stale media'],
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     $registry->register(new CapabilityData(
         key: 'capell.fake.beta',
@@ -319,6 +334,7 @@ it('communicates each interpretation outcome in translated copy without preselec
         actionClass: FakeCapabilityAction::class,
         category: 'general',
         intents: ['archive stale media'],
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     app()->instance(CapellAgentBridgeCapabilityRegistry::class, $registry);
 
@@ -365,6 +381,7 @@ it('keeps invalid advanced payloads client safe and makes no change', function (
         server: CapabilityServerEnum::Site,
         risk: CapabilityRiskEnum::High,
         actionClass: FakeCapabilityAction::class,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     app()->instance(CapellAgentBridgeCapabilityRegistry::class, $registry);
 
@@ -714,4 +731,24 @@ it('refuses unresolved physical paths in the shared workbench assertion', functi
         putenv($path === false ? 'CAPELL_SCREENSHOT_APP_PATH' : 'CAPELL_SCREENSHOT_APP_PATH=' . $path);
         putenv($fixture === false ? 'CAPELL_SCREENSHOT_FIXTURE' : 'CAPELL_SCREENSHOT_FIXTURE=' . $fixture);
     }
+});
+
+it('offers the page only to people who may use a command, and hides the links to it from everybody else', function (): void {
+    $permitted = User::query()->create(['name' => 'Operator', 'email' => 'operator@example.test', 'password' => 'password']);
+    $noRights = User::query()->create(['name' => 'No rights', 'email' => 'no-rights@example.test', 'password' => 'password']);
+
+    // The stand-in panel has no page routes, so give the link somewhere to point.
+    Route::get('/prompt-builder', static fn (): string => '')->name('filament.admin.pages.agent-bridge.capell-agent-bridge.prompt-builder');
+    Route::getRoutes()->refreshNameLookups();
+
+    $this->actingAs($permitted);
+    expect(CapellAgentBridgePromptBuilderPage::canAccess())->toBeTrue()
+        ->and(Livewire::test(PromptBuilderToolbarAction::class)->call('openBuilder')->html())->toContain(__('capell-agent-bridge::admin.open_full_page'))
+        ->and((new PromptBuilderAdminTool)->render())->not->toBe('');
+
+    $this->actingAs($noRights);
+    expect(CapellAgentBridgePromptBuilderPage::canAccess())->toBeFalse()
+        ->and(Livewire::test(PromptBuilderToolbarAction::class)->call('openBuilder')->html())->not->toContain(__('capell-agent-bridge::admin.open_full_page'))
+        ->and((new PromptBuilderAdminTool)->render())->toBe('');
+    Livewire::test(CapellAgentBridgePromptBuilderPage::class)->assertForbidden();
 });

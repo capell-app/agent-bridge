@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\AgentBridge\Livewire;
 
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\AgentBridge\Actions\BuildAgentBridgePromptAction;
 use Capell\AgentBridge\Actions\DeleteAgentBridgePromptAction;
 use Capell\AgentBridge\Actions\FindSavedPromptForUserAction;
@@ -277,12 +278,17 @@ final class PromptBuilderToolbarAction extends Component
         return $user instanceof Authenticatable && $user instanceof Model ? $user : null;
     }
 
-    private function deepLinkUrl(): string
+    /** Null for somebody who may write a prompt but may not open the full page. */
+    private function deepLinkUrl(): ?string
     {
+        if (! CapellAgentBridgePromptBuilderPage::canAccess()) {
+            return null;
+        }
+
         try {
             return CapellAgentBridgePromptBuilderPage::getUrl();
         } catch (Throwable) {
-            return url('/admin/capell-agent-bridge/prompt-builder');
+            return url(AdminPanelEntrypoint::panelPath() . '/capell-agent-bridge/prompt-builder');
         }
     }
 }

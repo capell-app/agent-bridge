@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\AgentBridge\Tests;
 
 use Aimeos\Nestedset\NestedSetServiceProvider;
+use BezhanSalleh\FilamentShield\FilamentShieldServiceProvider;
 use Bkwld\Cloner\ServiceProvider as ClonerServiceProvider;
 use BladeUI\Heroicons\BladeHeroiconsServiceProvider;
 use BladeUI\Icons\BladeIconsServiceProvider;
@@ -88,6 +89,7 @@ abstract class TestCase extends OrchestraTestCase
             SchemasServiceProvider::class,
             FormsServiceProvider::class,
             FilamentServiceProvider::class,
+            FilamentShieldServiceProvider::class,
             LivewireServiceProvider::class,
             TablesServiceProvider::class,
             LaravelSettingsServiceProvider::class,

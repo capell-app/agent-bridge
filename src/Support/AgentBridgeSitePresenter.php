@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\AgentBridge\Support;
 
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Carbon\CarbonInterface;
@@ -54,13 +55,13 @@ final class AgentBridgeSitePresenter
             return $resourceUrl;
         }
 
-        $routeName = 'filament.admin.resources.sites.edit';
+        $routeName = 'filament.' . AdminPanelEntrypoint::panel() . '.resources.sites.edit';
 
         if (Route::has($routeName)) {
             return route($routeName, ['record' => $site->getKey()]);
         }
 
-        $adminPath = trim(AgentBridgeValue::string(config('capell-admin.path', 'admin'), 'Admin path'), '/');
+        $adminPath = AdminPanelEntrypoint::panelPath();
 
         return url(sprintf(
             '/%s/sites/%s/edit',

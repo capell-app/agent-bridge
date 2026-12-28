@@ -32,7 +32,17 @@ final class PreviewPageRollbackCapabilityAction implements CapellAgentBridgeCapa
      *
      * @var list<string>
      */
-    private const array DESCRIBED_ISSUES = ['needs_review', 'missing_blueprint', 'missing_layout', 'missing_parent', 'missing_terms'];
+    private const array DESCRIBED_ISSUES = [
+        'needs_review',
+        'missing_blueprint',
+        'missing_layout',
+        'missing_parent',
+        'missing_terms',
+        'version_of_unknown_copy',
+        'version_without_words',
+        'version_without_addresses',
+        'version_property_values_stay',
+    ];
 
     public function preview(CapabilityInvocationData $invocation): CapabilityResultData
     {
@@ -62,6 +72,8 @@ final class PreviewPageRollbackCapabilityAction implements CapellAgentBridgeCapa
             'to_version' => __('capell-agent-bridge::admin.page_rollback_version_not_earlier', ['current' => $currentVersion]),
         ]));
 
+        $history->assertHasVersion($page, $payload->to_version, 'to_version');
+
         try {
             $preview = BuildRollbackPreviewAction::run($page, $payload->to_version);
         } catch (EventSourcingException) {
@@ -76,6 +88,7 @@ final class PreviewPageRollbackCapabilityAction implements CapellAgentBridgeCapa
         $blocked = $preview->isBlocked();
         $visible = AgentBridgePageVisibleState::for($page);
         $publicUrls = array_merge(...array_values($visible->publicUrls($preview->targetState['pageUrls'] ?? null)));
+        $currentState = $history->stateAt($page, $currentVersion, 'to_version');
 
         return new CapabilityResultData(
             ok: true,
@@ -88,8 +101,9 @@ final class PreviewPageRollbackCapabilityAction implements CapellAgentBridgeCapa
                 'to_version' => $payload->to_version,
                 'blocked' => $blocked,
                 'changes' => $this->changes(
-                    $visible->fields($history->stateAt($page, $currentVersion, 'to_version')),
-                    $visible->fields($preview->targetState),
+                    $visible->fields($currentState),
+                    // What the version does not bring back stays as it is, so it is not a change.
+                    $visible->fields([...$currentState, ...$preview->targetState]),
                 ),
                 'blocking_issues' => $this->issues($preview->blockingIssues(), $publicUrls),
                 'warnings' => $this->issues($preview->warnings(), $publicUrls),

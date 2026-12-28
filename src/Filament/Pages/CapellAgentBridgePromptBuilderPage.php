@@ -10,14 +10,13 @@ use Capell\AgentBridge\Actions\ConfirmAgentBridgeAdminCapabilityAction;
 use Capell\AgentBridge\Actions\InterpretAgentBridgeCommandAction;
 use Capell\AgentBridge\Actions\PreviewAgentBridgeAdminCapabilityAction;
 use Capell\AgentBridge\Actions\SuggestAgentBridgeCapabilitiesAction;
-use Capell\AgentBridge\Contracts\ResolvesCapabilityPolicySite;
 use Capell\AgentBridge\Data\AgentBridgePromptData;
 use Capell\AgentBridge\Data\CapabilityCommandPatternData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
 use Capell\AgentBridge\Enums\CommandInterpretationOutcomeEnum;
 use Capell\AgentBridge\Support\AgentBridgeAdminConfirmationStore;
-use Capell\AgentBridge\Support\AgentBridgePolicyAuthorizer;
+use Capell\AgentBridge\Support\AgentBridgeCapabilityPolicy;
 use Capell\AgentBridge\Support\AgentBridgeValue;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Filament\Actions\Action;
@@ -82,6 +81,18 @@ final class CapellAgentBridgePromptBuilderPage extends Page implements HasForms
     protected static ?int $navigationSort = 10;
 
     protected string $view = 'capell-agent-bridge::filament.pages.prompt-builder';
+
+    /** Opens only for somebody who may use at least one of its commands. */
+    #[Override]
+    public static function canAccess(): bool
+    {
+        $user = Filament::auth()->user() ?? auth()->user();
+
+        return $user instanceof Authenticatable && AgentBridgeCapabilityPolicy::canUseAny(
+            $user,
+            resolve(CapellAgentBridgeCapabilityRegistry::class)->visibleFor(CapabilityServerEnum::Site),
+        );
+    }
 
     #[Override]
     public static function shouldRegisterNavigation(): bool
@@ -405,19 +416,10 @@ final class CapellAgentBridgePromptBuilderPage extends Page implements HasForms
     /** @return list<array<string, mixed>> */
     public function capabilityCatalog(): array
     {
-        $user = $this->authenticatedUser();
-        $authorizer = resolve(AgentBridgePolicyAuthorizer::class);
-
-        $capabilities = resolve(CapellAgentBridgeCapabilityRegistry::class)
-            ->visibleFor(CapabilityServerEnum::Site)
-            // A capability whose ability is held per site is checked against the site its
-            // payload reaches when it runs, so a team-less check here would hide it from
-            // users whose role is on that site only.
-            ->filter(static fn (CapabilityData $capability): bool => $capability->policyAbility === null
-                || is_a($capability->actionClass, ResolvesCapabilityPolicySite::class, true)
-                || $authorizer->allows($user, $capability->policyAbility))
-            ->values()
-            ->all();
+        $capabilities = AgentBridgeCapabilityPolicy::usableBy(
+            $this->authenticatedUser(),
+            resolve(CapellAgentBridgeCapabilityRegistry::class)->visibleFor(CapabilityServerEnum::Site),
+        )->all();
 
         usort($capabilities, static fn (CapabilityData $left, CapabilityData $right): int => strcmp(
             $left->category,

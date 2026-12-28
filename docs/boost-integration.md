@@ -66,7 +66,7 @@ For local development:
 
 1. Agent connects to `php artisan boost:mcp`.
 2. Agent calls `capell-list-capabilities`.
-3. Agent calls `capell-preview-capability` for a safe preview.
+3. Agent calls `capell-preview-capability` for a safe preview. Nobody is signed in to Boost, so it previews only reads registered with `public: true`. Any other capability is refused with "An authenticated Capell user is required for this operation."; preview it through the authenticated Capell Site Agent Bridge server.
 4. Mutating confirmation is handled outside Boost through the authenticated Capell Site Agent Bridge server.
 
 For authenticated site operations:
@@ -103,4 +103,4 @@ Expected:
 - Run `php artisan boost:install` if your MCP client is missing the entry that starts `boost:mcp`.
 - Config is cached after changing installed packages. Run `php artisan optimize:clear`.
 - A package adds an Agent Bridge capability but does not tag a `CapellAgentBridgeCapabilityProvider`, so the registry never sees it.
-- A mutating operation is attempted through Boost instead of the authenticated Capell Site Agent Bridge server.
+- A mutating operation, or a read of site records, is attempted through Boost instead of the authenticated Capell Site Agent Bridge server.

@@ -6,7 +6,6 @@ namespace Capell\AgentBridge\Tools\Boost;
 
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Data\CapabilityInvocationData;
-use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
 use Capell\AgentBridge\Support\AgentBridgeCapabilityPolicy;
 use Capell\AgentBridge\Support\AgentBridgeContentTrust;
@@ -74,11 +73,9 @@ final class PreviewBoostCapabilityTool extends Tool
 
     /**
      * A Boost client carries no Agent Bridge token, so the preview is limited to what the
-     * acting user could already do: the capability must be visible on the site server, a
-     * policy ability must pass for the user, and a capability that changes data and names
-     * no ability is refused because nothing could vouch for the caller.
-     */
-    /**
+     * acting user could already do: the capability must be visible on the site server and
+     * pass the same check as everywhere else. Only a public read runs with nobody signed in.
+     *
      * @param  array<array-key, mixed>  $payload
      */
     private function authorizePreview(CapellAgentBridgeCapabilityRegistry $registry, CapabilityData $capability, ?Authenticatable $user, array $payload): void
@@ -89,22 +86,12 @@ final class PreviewBoostCapabilityTool extends Tool
 
         throw_unless($visible, AuthorizationException::class, sprintf('Capability [%s] is not available.', $capability->key));
 
-        if ($capability->policyAbility !== null) {
-            throw_unless(
-                $user instanceof Authenticatable,
-                AuthorizationException::class,
-                sprintf('Capability [%s] needs an authenticated user.', $capability->key),
-            );
-
-            AgentBridgeCapabilityPolicy::authorize($capability, $user, $payload);
+        if ($capability->isPublicRead()) {
+            AgentBridgeCapabilityPolicy::authorizePublicRead($capability);
 
             return;
         }
 
-        throw_unless(
-            $capability->risk === CapabilityRiskEnum::Read,
-            AuthorizationException::class,
-            sprintf('Capability [%s] can change data and is previewed only through the authenticated Site server.', $capability->key),
-        );
+        AgentBridgeCapabilityPolicy::authorize($capability, $user, $payload);
     }
 }

@@ -31,6 +31,7 @@ use Capell\AgentBridge\Actions\Sites\InspectSiteStructureCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\OpenSiteEditorCapabilityAction;
 use Capell\AgentBridge\Actions\Sites\SearchSitesCapabilityAction;
 use Capell\AgentBridge\Capabilities\BuiltInAgentBridgeCapabilityProvider;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Data\CapabilityInvocationData;
 use Capell\AgentBridge\Data\CapabilityResultData;
@@ -52,6 +53,7 @@ use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
 use Capell\AgentBridge\Tests\Fixtures\NoPublishPagePolicy;
 use Capell\AgentBridge\Tests\Fixtures\SiteAssignedUser;
 use Capell\AgentBridge\Tests\Fixtures\User;
+use Capell\AgentBridge\Tests\Support\PageCopyInWorkspace;
 use Capell\AgentBridge\Tests\Support\UpdateOnlyPagePolicy;
 use Capell\AgentBridge\Tests\TestCase;
 use Capell\AgentBridge\Tools\Site\InspectSiteStateTool;
@@ -1099,6 +1101,7 @@ function pageInvocation(
             server: CapabilityServerEnum::Site,
             risk: CapabilityRiskEnum::High,
             actionClass: FakeCapabilityAction::class,
+            access: CapabilityAccessData::eachRecord(Page::class, 'view'),
         ),
         payload: $payload,
         user: $user === false ? null : $user,
@@ -1222,6 +1225,29 @@ function agentBridgeAuditedUpdate(Page $page, string $name, AuthenticatableContr
     );
 }
 
+it('changes a draft page at the version its history gives, although its copy in a workspace was saved since', function (): void {
+    // Bug caught: the history gives the page's own version, and only the number of the copy's later save was accepted.
+    $page = agentBridgeRevertablePage('Original name');
+    $owner = SiteAssignedUser::query()->create(['name' => 'Editor', 'email' => 'own-version@example.test', 'password' => 'secret']);
+    $shown = AgentBridgePageRevertPoints::currentVersion($page);
+    PageCopyInWorkspace::save($page, 'Copy in a workspace');
+    $ofTheCopy = agentBridgeDraftRevision($page);
+    $update = static fn (string $method, int $revision): CapabilityResultData => (new UpdateDraftPageCapabilityAction)->{$method}(
+        pageInvocation(['page_id' => $page->getKey(), 'expected_revision' => $revision, 'name' => 'Assistant name'], $owner, 'capell.pages.update_draft'),
+    );
+
+    $previewed = $update('preview', $shown);
+    $update('execute', $shown);
+
+    expect($ofTheCopy)->toBeGreaterThan($shown)
+        ->and($previewed->data['revision'])->toBe($shown)
+        ->and($page->refresh()->name)->toBe('Assistant name');
+
+    foreach ([$shown, $ofTheCopy] as $before) {
+        expect(fn (): CapabilityResultData => $update('execute', $before))->toThrow(AgentBridgeMcpV1ConflictException::class);
+    }
+});
+
 it('undoes an assistant page edit from its audit entry, once, and records who undid it', function (): void {
     $page = agentBridgeRevertablePage('Original name');
     $owner = SiteAssignedUser::query()->create(['name' => 'Editor', 'email' => 'revert-editor@example.test', 'password' => 'secret']);
@@ -1234,8 +1260,17 @@ it('undoes an assistant page edit from its audit entry, once, and records who un
         ->and(json_encode($entry->result, JSON_THROW_ON_ERROR))->not->toContain('version_before')
         ->and(RevertAgentBridgeAuditEntryAction::allows($entry, $owner))->toBeTrue();
 
+    $touched = [];
+    DB::listen(static function (QueryExecuted $query) use (&$touched): void {
+        if (preg_match('/site_domain_claim_locks|(?:update|delete from) ["`]pages["`]/', $query->sql, $found) === 1) {
+            $touched[] = $found[0];
+        }
+    });
+
     RevertAgentBridgeAuditEntryAction::run($entry, $owner);
 
+    // The turn in the page tree comes before the page is held, or the two could wait for each other.
+    expect($touched[0] ?? null)->toBe('site_domain_claim_locks');
     expect($page->refresh()->name)->toBe('Original name')
         ->and($entry->refresh()->reverted_at)->not->toBeNull()
         ->and($entry->reverted_by_id)->toBe($owner->getKey())
@@ -1438,6 +1473,41 @@ it('refuses to undo an assistant page creation once a page has been added under 
         ->and(Page::query()->whereKey($draftId)->exists())->toBeTrue()
         ->and(Page::query()->whereKey($childId)->exists())->toBeTrue()
         ->and($entry->refresh()->reverted_at)->toBeNull();
+});
+
+it('refuses to undo an assistant page creation while the page has a copy in a workspace', function (): void {
+    // Bug caught: the page was deleted with somebody's work on it. A new copy has saved no version yet that would show it.
+    config()->set('activitylog', require dirname(__DIR__, 4) . '/vendor/spatie/laravel-activitylog/config/activitylog.php');
+    resolve(EventSourcedRegistry::class)->register(Page::class, PageAggregate::class, PageStateSerializer::class);
+    createAgentBridgePageCapabilityTables();
+    $owner = SiteAssignedUser::query()->create(['name' => 'Editor', 'email' => 'revert-copy@example.test', 'password' => 'secret']);
+    $invocation = pageInvocation([
+        'name' => 'Assistant draft',
+        'site_id' => createAgentBridgeCapabilitySite('Agent Site', 1),
+        'blueprint_id' => createAgentBridgeCapabilityBlueprint('Page', 'page', 'page'),
+        'layout_id' => DB::table('layouts')->insertGetId(['name' => 'Agent Layout', 'key' => 'agent-layout', 'created_at' => now(), 'updated_at' => now()]),
+    ], $owner, 'capell.pages.create_draft');
+    $entry = AuditAgentBridgeCapabilityAction::run(
+        event: 'capell_agent-bridge.pages.create_draft',
+        capabilityKey: 'capell.pages.create_draft',
+        scope: 'capell.pages.write',
+        payload: $invocation->payload,
+        result: (new CreateDraftPageCapabilityAction)->execute($invocation),
+        user: $owner,
+    );
+    $draftId = agentBridgeCapabilityInteger(data_get($entry->revert_point, 'page_id'));
+    $copyId = DB::table('pages')->insertGetId([...(array) DB::table('pages')->where('id', $draftId)->sole(), 'id' => null, 'name' => 'Being worked on']);
+
+    expect(fn (): CapellAgentBridgeAuditEntry => RevertAgentBridgeAuditEntryAction::run($entry, $owner))
+        ->toThrow(AgentBridgeRevertRefusedException::class, __('capell-agent-bridge::admin.revert_page_changed_since'))
+        ->and(Page::query()->whereKey([$draftId, $copyId])->count())->toBe(2)
+        ->and($entry->refresh()->reverted_at)->toBeNull();
+
+    // Once that work was thrown away, there is nothing left to protect.
+    DB::table('pages')->where('id', $copyId)->update(['deleted_at' => now()]);
+    RevertAgentBridgeAuditEntryAction::run($entry, $owner);
+
+    expect(Page::query()->whereKey($draftId)->exists())->toBeFalse();
 });
 
 it('refuses to undo an assistant edit whose earlier version is no longer stored, instead of failing', function (): void {

@@ -67,9 +67,7 @@ final class ApproveAgentBridgeConfirmationAction
             throw new AuthorizationException(__('capell-agent-bridge::admin.confirmation_capability_missing'));
         }
 
-        if ($capability->policyAbility !== null) {
-            AgentBridgeCapabilityPolicy::authorize($capability, $approver, $confirmation->payload);
-        }
+        AgentBridgeCapabilityPolicy::authorize($capability, $approver, $confirmation->payload);
     }
 
     public function handle(CapellAgentBridgeConfirmation $confirmation, Authenticatable $approver): CapellAgentBridgeConfirmation

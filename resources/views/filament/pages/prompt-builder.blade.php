@@ -127,7 +127,7 @@
         </section>
 
         <div
-            class="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(22rem,0.8fr)]"
+            class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(22rem,0.8fr)]"
         >
             <x-filament::section>
                 <x-slot name="heading">

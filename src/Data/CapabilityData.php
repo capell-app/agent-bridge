@@ -20,6 +20,7 @@ final class CapabilityData extends Data
      * @param  list<string>  $intents
      * @param  list<string>  $examples
      * @param  list<CapabilityCommandPatternData>  $commandPatterns
+     * @param  CapabilityAccessData|null  $access  what the capability checks on the records it reaches; one that states nothing is refused
      */
     public function __construct(
         public readonly string $key,
@@ -44,11 +45,28 @@ final class CapabilityData extends Data
         public readonly array $examples = [],
         public readonly int $discoveryPriority = 0,
         public readonly array $commandPatterns = [],
+        public readonly ?CapabilityAccessData $access = null,
     ) {}
 
     public function needsConfirmation(): bool
     {
         return $this->requiresConfirmation || $this->risk->requiresConfirmation();
+    }
+
+    /**
+     * Whether the registration says who may use the capability: a policy ability checked on
+     * each record, or a policy ability on its own when no site's records are involved.
+     */
+    public function statesAccess(): bool
+    {
+        return $this->access instanceof CapabilityAccessData
+            && ($this->access->checksRecords() || ($this->policyAbility !== null && $this->policyAbility !== ''));
+    }
+
+    /** Whether visitors may run it without signing in. */
+    public function isPublicRead(): bool
+    {
+        return $this->public && $this->risk === CapabilityRiskEnum::Read;
     }
 
     /**

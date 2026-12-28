@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use Capell\AgentBridge\Actions\Cache\ClearCapellCacheCapabilityAction;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Data\CapabilityInvocationData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
 use Capell\AgentBridge\Tests\Fixtures\User;
+use Capell\Core\Models\Page;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Support\Facades\Artisan;
@@ -66,6 +68,7 @@ function cacheInvocation(?User $user = null): CapabilityInvocationData
             server: CapabilityServerEnum::Site,
             risk: CapabilityRiskEnum::High,
             actionClass: FakeCapabilityAction::class,
+            access: CapabilityAccessData::eachRecord(Page::class, 'view'),
         ),
         payload: [],
         user: $user,

@@ -6,13 +6,18 @@ namespace Capell\AgentBridge\Support\AdminTools;
 
 use Capell\Admin\Support\Agent\AgentAdminToolRegistry;
 use Capell\AgentBridge\Actions\AdminTools\InvokeAdminAgentToolCapabilityAction;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Data\CapabilityResultData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
+use Capell\AgentBridge\Support\AgentBridgePolicyAuthorizer;
 use Capell\AgentBridge\Support\CapabilitySchemas;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\Core\Enums\Agent\AgentToolEffect;
+use Capell\Core\Models\Blueprint;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 
 /**
  * Exposes Core Admin's permissioned agent tools as Agent Bridge capabilities.
@@ -59,6 +64,16 @@ final class AdminAgentToolCapabilities
         'admin.settings.write',
         'admin.blueprint.write',
         'admin.structure.write',
+    ];
+
+    /**
+     * Tools Admin allows only a global administrator to run.
+     *
+     * @var list<string>
+     */
+    private const array GLOBAL_ADMIN_TOOLS = [
+        'admin.settings.write',
+        'admin.blueprint.write',
     ];
 
     /** @return list<string> */
@@ -117,6 +132,7 @@ final class AdminAgentToolCapabilities
                 risk: $read ? CapabilityRiskEnum::Read : $risk,
                 actionClass: InvokeAdminAgentToolCapabilityAction::class,
                 requiredPackage: 'capell-app/admin',
+                policyAbility: in_array($tool, self::GLOBAL_ADMIN_TOOLS, true) ? AgentBridgePolicyAuthorizer::GLOBAL_ADMIN_ABILITY : null,
                 outputDataClass: CapabilityResultData::class,
                 inputSchema: self::inputSchema($definition->inputSchema),
                 outputSchema: CapabilitySchemas::capabilityResultOutput(),
@@ -124,8 +140,21 @@ final class AdminAgentToolCapabilities
                 auditEvent: 'capell_agent-bridge.admin.' . $slug,
                 category: 'admin',
                 discoveryPriority: $read ? 40 : 30,
+                access: self::access($tool, $read),
             ));
         }
+    }
+
+    /** States the check the Admin tool itself makes on the site or page the payload names. */
+    private static function access(string $tool, bool $read): CapabilityAccessData
+    {
+        return match (true) {
+            in_array($tool, self::GLOBAL_ADMIN_TOOLS, true) => CapabilityAccessData::noRecords(),
+            $tool === 'admin.blueprint.read' => CapabilityAccessData::eachRecord(Blueprint::class, 'view'),
+            $tool === 'admin.structure.write' => CapabilityAccessData::eachRecord(Site::class, 'update'),
+            in_array($tool, ['admin.site.agent_readiness.read', 'admin.term.properties.read'], true) => CapabilityAccessData::eachRecord(Site::class, 'view'),
+            default => CapabilityAccessData::eachRecord(Page::class, $read ? 'view' : 'update'),
+        };
     }
 
     /**

@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Enums\CapellPermission;
 use Capell\AgentBridge\Actions\CreateAgentBridgeTokenAction;
 use Capell\AgentBridge\Support\AgentBridgePageRevertPoints;
 use Capell\AgentBridge\Tests\Fixtures\SiteAssignedUser;
+use Capell\AgentBridge\Tests\Support\PageCopyInWorkspace;
 use Capell\AgentBridge\Tests\TestCase;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\EventSourcing\Aggregates\PageAggregate;
+use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\EventSourcing\Serializers\PageStateSerializer;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\Models\BlueprintPropertySet;
@@ -20,6 +23,7 @@ use Capell\Core\Models\PropertyDefinition;
 use Capell\Core\Models\PropertySet;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Illuminate\Auth\Access\Gate as AccessGate;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -28,6 +32,7 @@ beforeEach(function (): void {
     config()->set('activitylog', require dirname(__DIR__, 4) . '/vendor/spatie/laravel-activitylog/config/activitylog.php');
     // Who saved a version is read through the host's user model.
     config()->set('auth.providers.users.model', SiteAssignedUser::class);
+
     resolve(EventSourcedRegistry::class)->register(Page::class, PageAggregate::class, PageStateSerializer::class);
     Gate::before(static fn (): bool => true);
 });
@@ -436,7 +441,7 @@ it('compares and checks a restore without showing hidden property values, URL no
         ->and(data_get($restore, 'result.data.blocked'))->toBeTrue()
         ->and(pageHistoryItems($restore, 'result.data.blocking_issues'))->toBe([[
             'code' => 'page_url_conflict',
-            'message' => 'A URL this version used is now in use by another page. Open Page History to see which.',
+            'message' => 'A URL this version used is now in use by another page. Open the page, then History in the Publish panel to see which.',
             'path' => null,
         ]]);
 
@@ -448,3 +453,107 @@ it('compares and checks a restore without showing hidden property values, URL no
         }
     }
 });
+
+it('counts only the versions of the page itself, not those of its copy in a workspace', function (): void {
+    // Bug caught: a save of the copy was listed as the page's current version and could be compared and restored.
+    [$page] = pageHistoryPage();
+    PageCopyInWorkspace::save($page, 'Copy in a workspace');
+    PageCopyInWorkspace::sendToReview($page);
+    $token = pageHistoryToken();
+
+    $listed = pageHistoryRun($this, $token, 'capell.pages.versions', ['page_id' => $page->getKey()]);
+    $compared = pageHistoryRun($this, $token, 'capell.pages.compare_versions', ['page_id' => $page->getKey(), 'from' => 2]);
+
+    expect(resolve(RollbackService::class)->currentVersion($page->aggregateUuid()))->toBe(5)
+        ->and(array_column(pageHistoryItems($listed, 'result.data.versions'), 'version'))->toBe([3, 2, 1])
+        ->and(data_get($listed, 'result.data.current_version'))->toBe(3)
+        ->and(data_get($listed, 'result.data.live_version'))->toBe(3)
+        ->and(data_get($listed, 'result.data.versions.0.is_current'))->toBeTrue()
+        ->and(data_get($listed, 'result.data.versions.0.is_live'))->toBeTrue()
+        ->and(data_get($compared, 'result.data.to'))->toBe(3)
+        ->and(collect(pageHistoryItems($compared, 'result.data.changes'))->pluck('path')->all())->toBe(['translations.' . pageHistoryLanguage() . '.title']);
+});
+
+it('refuses a version of a copy like one the page does not have', function (string $capability, array $payload): void {
+    [$page] = pageHistoryPage();
+    PageCopyInWorkspace::save($page, 'Copy in a workspace');
+    PageCopyInWorkspace::sendToReview($page);
+    pageHistorySave($page->refresh());
+
+    $run = pageHistoryRun($this, pageHistoryToken(), $capability, ['page_id' => $page->getKey(), ...$payload]);
+
+    expect(data_get($run, 'error.code'))->toBe('invalid_request')
+        ->and(json_encode($run, JSON_THROW_ON_ERROR))->not->toContain('Copy in a workspace');
+})->with([
+    'compared from' => ['capell.pages.compare_versions', ['from' => 4]],
+    'compared to' => ['capell.pages.compare_versions', ['from' => 1, 'to' => 4]],
+    'a step of its review' => ['capell.pages.compare_versions', ['from' => 5]],
+    'restored' => ['capell.pages.preview_rollback', ['to_version' => 4]],
+]);
+
+it('compares a version that does not say whose it is only for those who may restore it', function (bool $keyCanEdit, array $lacks, int $version, bool $isCompared): void {
+    [$page] = pageHistoryPage();
+    PageCopyInWorkspace::becomesPossible();
+    PageCopyInWorkspace::forgetWhoseVersionsAre($page, $version);
+    $gate = new AccessGate(app(), static fn (): mixed => null);
+    $gate->before(static fn (mixed $user, string $ability): bool => ! in_array($ability, $lacks, true));
+    Gate::swap($gate);
+    $token = pageHistoryToken($keyCanEdit ? ['capell.pages.read', 'capell.pages.write'] : ['capell.pages.read']);
+
+    $run = pageHistoryRun($this, $token, 'capell.pages.compare_versions', ['page_id' => $page->getKey(), 'from' => 1, 'to' => 2]);
+
+    if ($isCompared) {
+        expect(data_get($run, 'error'))->toBeNull()
+            ->and(collect(pageHistoryItems($run, 'result.data.changes'))->pluck('path')->all())->toContain('translations.' . pageHistoryLanguage() . '.title');
+
+        return;
+    }
+
+    // Just what is answered for a number the page does not have.
+    expect(data_get($run, 'error.code'))->toBe('invalid_request')
+        ->and($run)->toBe(pageHistoryRun($this, $token, 'capell.pages.compare_versions', ['page_id' => $page->getKey(), 'from' => 3, 'to' => 99]));
+})->with([
+    'a key that can edit, of somebody who can only look at the page' => [true, ['update', CapellPermission::RollbackPage->name()], 1, false],
+    'a key that can edit, of somebody who can edit the page but not restore it' => [true, [CapellPermission::RollbackPage->name()], 1, false],
+    'a key that can edit, of somebody who can restore other pages only' => [true, ['update'], 1, false],
+    'a key that can edit, of somebody who may restore the page' => [true, [], 1, true],
+    'a key that can only read, of somebody who may restore the page' => [false, [], 1, false],
+    'a key that can only read, when the later version does not say it' => [false, [], 2, false],
+    'a key that can only read, when both versions say it' => [false, ['update', CapellPermission::RollbackPage->name()], 3, true],
+]);
+
+it('compares every version for a reader where pages have no copies', function (): void {
+    [$page] = pageHistoryPage();
+    PageCopyInWorkspace::forgetWhoseVersionsAre($page, 1, 2, 3);
+
+    $run = pageHistoryRun($this, pageHistoryToken(), 'capell.pages.compare_versions', ['page_id' => $page->getKey(), 'from' => 1]);
+
+    expect(data_get($run, 'result.data.to'))->toBe(3)
+        ->and(pageHistoryItems($run, 'result.data.changes'))->not->toBe([]);
+});
+
+it('says what stays when a version holds no words, instead of listing them as removed', function (): void {
+    [$page] = pageHistoryPage();
+    $state = resolve(RollbackService::class)->targetStateAt($page->aggregateUuid(), 1);
+    PageAggregate::retrieve($page->aggregateUuid())
+        ->recordRevision([...array_replace_recursive($state, ['attributes' => ['name' => 'Earlier name']]), 'translations' => [], 'pageUrls' => []])
+        ->persist();
+    pageHistorySave($page->refresh());
+
+    $run = pageHistoryRun($this, pageHistoryToken(), 'capell.pages.preview_rollback', ['page_id' => $page->getKey(), 'to_version' => 4]);
+
+    expect(data_get($run, 'result.data.changes'))->toBe([['path' => 'name', 'label' => 'Page name', 'change' => 'modified']])
+        ->and(data_get($run, 'result.data.warnings'))->toBe([
+            ['code' => 'version_without_words', 'message' => __('capell::message.version_without_words'), 'path' => 'translations'],
+        ]);
+});
+
+it('names the way to History as the page editor shows it, in every language', function (string $locale): void {
+    app()->setLocale($locale);
+
+    foreach (['page_rollback_issue_other', 'page_rollback_issue_url_conflict'] as $key) {
+        expect((string) __('capell-agent-bridge::admin.' . $key))
+            ->toContain((string) __('capell-admin::publish_panel.title'))
+            ->toContain((string) __('capell-admin::event-sourcing.version_history'));
+    }
+})->with(['en', 'de']);

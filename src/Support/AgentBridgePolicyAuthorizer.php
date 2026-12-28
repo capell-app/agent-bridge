@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\AgentBridge\Support;
 
 use Capell\Admin\Support\SiteScope;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Gate;
@@ -12,6 +13,9 @@ use Illuminate\Support\Facades\Gate;
 final class AgentBridgePolicyAuthorizer
 {
     public const string CLEAR_CACHE_ABILITY = 'capell-agent-bridge.clear-cache';
+
+    /** Held by a global administrator, for commands that change the whole installation. */
+    public const string GLOBAL_ADMIN_ABILITY = 'capell-agent-bridge.global-admin';
 
     public function authorize(
         ?Authenticatable $actor,
@@ -59,10 +63,10 @@ final class AgentBridgePolicyAuthorizer
     {
         config('capell.roles.super_admin', config('filament-shield.super_admin.name', 'super_admin'));
 
-        if (method_exists($actor, 'hasRole') && SiteScope::isGlobalActor($actor)) {
+        if (SiteScope::isGlobalActor($actor)) {
             return true;
         }
 
-        return method_exists($actor, 'isGlobalAdmin') && $actor->isGlobalAdmin();
+        return resolve(UserAccess::class)->isGlobalAdministrator($actor);
     }
 }

@@ -69,7 +69,7 @@ final class InvokeAgentBridgeCapabilityPreviewAction
             sprintf('This Agent Bridge token is not allowed to use capability [%s].', $capability->key),
         );
 
-        if ($capability->policyAbility !== null) {
+        if ($capability->policyAbility !== null && ! $capability->isPublicRead()) {
             throw_if(
                 ! $user instanceof Authenticatable,
                 AuthorizationException::class,
@@ -90,7 +90,9 @@ final class InvokeAgentBridgeCapabilityPreviewAction
             $user = AgentBridgeTokenFreshness::assertStillAllowed($token, $client, $capability->scope, $user, $capability->key);
         }
 
-        if ($capability->policyAbility !== null && $user instanceof Authenticatable) {
+        if (! $token instanceof CapellAgentBridgeToken && $capability->isPublicRead()) {
+            AgentBridgeCapabilityPolicy::authorizePublicRead($capability);
+        } else {
             AgentBridgeCapabilityPolicy::authorize($capability, $user, $payload);
         }
 

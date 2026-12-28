@@ -207,12 +207,13 @@ final class UpdateDraftPageCapabilityAction implements CapellAgentBridgeCapabili
                 && $state->status === PageWorkflowStatus::Draft
                 && $page->publishVisibilityState()->value === 'draft'
                 && $expectedRevision !== null
-                && $state->aggregate_version === $expectedRevision,
+                // The page's history gives the version of the page itself. The other number also counts the saves of its copy in a workspace.
+                && in_array($expectedRevision, [$state->aggregate_version, AgentBridgePageRevertPoints::currentVersion($page)], true),
             AgentBridgeMcpV1ConflictException::class,
             'Draft page revision conflict.',
         );
 
-        return $state->aggregate_version;
+        return $expectedRevision;
     }
 
     private function currentRevision(Page $page): int

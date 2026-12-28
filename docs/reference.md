@@ -165,6 +165,7 @@ Agent Bridge is an **Available** Capell package in the **Capell Essentials** pro
 - `TransitionPagePublicationCapabilityInputData`
 - `UpdateDraftPageCapabilityInputData`
 - `UploadMediaCapabilityInputData`
+- `CapabilityAccessData`
 - `CapabilityCommandPatternData`
 - `CapabilityData`
 - `CapabilityInvocationData`

@@ -16,7 +16,7 @@ The external MCP v1 server is narrower than the admin command centre: it can rea
 
 ## Use the Capell AI Command Centre
 
-Open the **Capell AI Command Centre** from the Agent Bridge extension page or the **Ask Capell AI** admin control. You can type or speak a request, choose a suggested capability, and review the exact capability and payload Capell resolved before anything runs.
+Open the **Capell AI Command Centre** from the Agent Bridge extension page or the **Ask Capell AI** admin control. You can type or speak a request, choose a suggested capability, and review the exact capability and payload Capell resolved before anything runs. The page opens only for people who may use at least one of its commands, and lists only the commands they may use. Every command checks the person's permission and site for each record.
 
 - Read-only capabilities run after their preview.
 - Write and other high-risk capabilities stay in preview until you select **Confirm and run**.
@@ -52,7 +52,7 @@ A token alone cannot apply a high-risk change, which includes every draft edit a
 The audit entries on a user page list what their tokens did. When an entry records a page edit or a new draft page from an assistant, **Undo change** puts it back: an edited page returns to how it was before the change, and a draft page the assistant created is deleted.
 
 - Undo needs access to the page's site. Undoing an edit also needs permission to roll pages back, and removing a new draft needs permission to delete it. Assistants cannot undo anything themselves.
-- Undo is refused once anyone has changed the page since, or added a page under a new draft, so it never removes later work. Use the page history in the editor for those.
+- Undo is refused once anyone has changed the page since, added a page under a new draft or has a copy of that draft in a workspace, so it never removes later work. Use the page history in the editor for those.
 - Each change can be undone once. The entry then shows when it was undone, and a new entry records who did it.
 - Uploads and other changes cannot be undone from here.
 

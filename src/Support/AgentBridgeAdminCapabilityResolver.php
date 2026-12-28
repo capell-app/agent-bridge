@@ -26,9 +26,7 @@ final class AgentBridgeAdminCapabilityResolver
             __('capell-agent-bridge::admin.command_capability_unavailable'),
         );
 
-        if ($capability->policyAbility !== null) {
-            AgentBridgeCapabilityPolicy::authorize($capability, $user, $payload);
-        }
+        AgentBridgeCapabilityPolicy::authorize($capability, $user, $payload);
 
         return $capability;
     }

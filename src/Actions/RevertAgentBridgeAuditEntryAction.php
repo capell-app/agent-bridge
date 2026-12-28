@@ -10,6 +10,7 @@ use Capell\AgentBridge\Enums\AgentBridgeRevertKindEnum;
 use Capell\AgentBridge\Exceptions\AgentBridgeRevertRefusedException;
 use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
 use Capell\AgentBridge\Support\AgentBridgePageAccess;
+use Capell\AgentBridge\Support\AgentBridgePageHistory;
 use Capell\AgentBridge\Support\AgentBridgePageRevertPoints;
 use Capell\AgentBridge\Support\AgentBridgePolicyAuthorizer;
 use Capell\Core\Actions\ContentLocks\FindConflictingContentLockAction;
@@ -19,6 +20,7 @@ use Capell\Core\EventSourcing\Exceptions\RollbackBlocked;
 use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -70,6 +72,11 @@ final class RevertAgentBridgeAuditEntryAction
         throw_unless($actor instanceof Model, AgentBridgeRevertRefusedException::class, __('capell-agent-bridge::admin.revert_forbidden'));
 
         DB::transaction(function () use ($entry, $actor): void {
+            // Before the page is locked: asked for later, the turn could wait for somebody who waits for this page.
+            if (class_exists(PageTreeLock::class)) {
+                PageTreeLock::run(DB::connection(), static fn (): bool => true);
+            }
+
             $locked = CapellAgentBridgeAuditEntry::query()->whereKey($entry->getKey())->lockForUpdate()->first();
             $point = $locked?->pendingRevertPoint();
 
@@ -150,7 +157,7 @@ final class RevertAgentBridgeAuditEntryAction
     /**
      * The holder's name, else their email, so a bare user id is never shown.
      */
-    private static function lockHolderName(mixed $user): string
+    private function lockHolderName(mixed $user): string
     {
         if ($user instanceof Model) {
             foreach (['name', 'email'] as $attribute) {
@@ -174,13 +181,14 @@ final class RevertAgentBridgeAuditEntryAction
         }
 
         throw new AgentBridgeRevertRefusedException(__('capell-agent-bridge::admin.revert_locked', [
-            'name' => self::lockHolderName($lock->user),
+            'name' => $this->lockHolderName($lock->user),
         ]));
     }
 
     private function rollBack(Page $page, AgentBridgeRevertPointData $point, Authenticatable $actor): void
     {
-        $versionBefore = $point->versionBefore ?? 0;
+        // The version recorded before the change can be one of a copy of the page in a workspace, which holds other words.
+        $versionBefore = resolve(AgentBridgePageHistory::class)->versionUpTo($page, $point->versionBefore ?? 0);
 
         try {
             $targetSiteId = data_get(resolve(RollbackService::class)->targetStateAt($point->pageUuid, $versionBefore), 'attributes.site_id');
@@ -220,6 +228,14 @@ final class RevertAgentBridgeAuditEntryAction
         // the undo would take that page offline too.
         throw_if(
             $page->children()->withTrashed()->exists(),
+            AgentBridgeRevertRefusedException::class,
+            __('capell-agent-bridge::admin.revert_page_changed_since'),
+        );
+
+        // A copy of the page in a workspace is somebody's work on it. A new one has saved no version
+        // yet, so the version cannot tell, and without the page there would be nothing to publish it to.
+        throw_if(
+            Page::query()->withoutGlobalScopes()->where('uuid', $page->uuid)->whereKeyNot($page->getKey())->whereNull('deleted_at')->exists(),
             AgentBridgeRevertRefusedException::class,
             __('capell-agent-bridge::admin.revert_page_changed_since'),
         );

@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Capell\AgentBridge\Actions\Pages;
 
+use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
 use Capell\AgentBridge\Contracts\CapellAgentBridgeCapabilityAction;
 use Capell\AgentBridge\Data\Capabilities\ComparePageVersionsCapabilityInputData;
 use Capell\AgentBridge\Data\CapabilityInvocationData;
 use Capell\AgentBridge\Data\CapabilityResultData;
+use Capell\AgentBridge\Support\AgentBridgePageAccess;
 use Capell\AgentBridge\Support\AgentBridgePageHistory;
 use Capell\AgentBridge\Support\AgentBridgePageVisibleState;
 use Capell\AgentBridge\Support\AgentBridgeRecordResolver;
 use Capell\Core\EventSourcing\Rollback\RollbackChangeType;
+use Capell\Core\Models\Page;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -60,6 +63,11 @@ final class ComparePageVersionsCapabilityAction implements CapellAgentBridgeCapa
             'from' => __('capell-agent-bridge::admin.page_versions_from_not_earlier', ['to' => $to]),
         ]));
 
+        if (! $this->mayRestore($invocation, $page)) {
+            $history->assertSaysWhoseItIs($page, $payload->from, 'from');
+            $history->assertSaysWhoseItIs($page, $to, 'to');
+        }
+
         $fromState = $history->stateAt($page, $payload->from, 'from');
         $toState = $history->stateAt($page, $to, 'to');
 
@@ -82,6 +90,17 @@ final class ComparePageVersionsCapabilityAction implements CapellAgentBridgeCapa
                 'changes' => $listed,
             ],
         );
+    }
+
+    /**
+     * Page History's rule for showing what a version holds. A token also needs the scope to edit pages.
+     */
+    private function mayRestore(CapabilityInvocationData $invocation, Page $page): bool
+    {
+        // capell-permission-scan: token-ability scope of the assistant's key, not a role permission; the person's own right is asked below
+        return ($invocation->client?->can('capell.pages.write') ?? true)
+            && AgentBridgePageAccess::isSignedIn($invocation->user)
+            && resolve(EventSourcedRestoreAccess::class)->allows($page);
     }
 
     /**

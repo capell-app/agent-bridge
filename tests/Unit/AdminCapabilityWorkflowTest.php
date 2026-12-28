@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\AgentBridge\Actions\ConfirmAgentBridgeAdminCapabilityAction;
 use Capell\AgentBridge\Actions\PreviewAgentBridgeAdminCapabilityAction;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
@@ -12,6 +13,7 @@ use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
 use Capell\AgentBridge\Tests\Fixtures\FakeRejectedCapabilityAction;
 use Capell\AgentBridge\Tests\Fixtures\User;
+use Capell\Core\Models\Page;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -30,6 +32,7 @@ beforeEach(function (): void {
         actionClass: FakeCapabilityAction::class,
         requiresConfirmation: false,
         auditEvent: 'capell_agent-bridge.fake.read',
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     $registry->register(new CapabilityData(
         key: 'capell.fake.write',
@@ -40,6 +43,7 @@ beforeEach(function (): void {
         risk: CapabilityRiskEnum::High,
         actionClass: FakeCapabilityAction::class,
         auditEvent: 'capell_agent-bridge.fake.write',
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     $registry->register(new CapabilityData(
         key: 'capell.fake.rejected',
@@ -49,6 +53,7 @@ beforeEach(function (): void {
         server: CapabilityServerEnum::Site,
         risk: CapabilityRiskEnum::High,
         actionClass: FakeRejectedCapabilityAction::class,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     app()->instance(CapellAgentBridgeCapabilityRegistry::class, $registry);
@@ -150,6 +155,7 @@ it('rechecks policy authorization at preview and confirmation time', function ()
         risk: CapabilityRiskEnum::High,
         actionClass: FakeCapabilityAction::class,
         policyAbility: 'manage fake capability',
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     $user = User::query()->create([

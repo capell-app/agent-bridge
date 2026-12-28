@@ -16,7 +16,8 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Lists a page's saved versions, newest first, as Page History shows them: when each was
  * saved, where it came from and who saved it, and which is current and which is live.
- * It reads the history only.
+ * Versions saved for a copy of the page in a workspace are not among them. It reads the
+ * history only.
  */
 final class ListPageVersionsCapabilityAction implements CapellAgentBridgeCapabilityAction
 {
@@ -45,7 +46,7 @@ final class ListPageVersionsCapabilityAction implements CapellAgentBridgeCapabil
         $currentVersion = $history->currentVersion($page);
         $liveVersion = $history->liveVersion($page);
 
-        $revisions = $page->pageRevisions()
+        $revisions = $history->versions($page)
             ->with('actor')
             ->limit($payload->limit + 1)
             ->get();

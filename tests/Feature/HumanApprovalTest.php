@@ -11,6 +11,7 @@ use Capell\AgentBridge\Actions\DeclineAgentBridgeConfirmationAction;
 use Capell\AgentBridge\Actions\InvokeAgentBridgeCapabilityPreviewAction;
 use Capell\AgentBridge\Actions\RevokeAgentBridgeTokenAction;
 use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
@@ -25,6 +26,7 @@ use Capell\AgentBridge\Support\AgentBridgeTokenManagementAccess;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
 use Capell\AgentBridge\Tests\Fixtures\User;
+use Capell\Core\Models\Page;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Panel;
@@ -52,6 +54,7 @@ function humanApprovalCapability(CapabilityRiskEnum $risk = CapabilityRiskEnum::
         actionClass: FakeCapabilityAction::class,
         policyAbility: $policyAbility,
         auditEvent: 'capell_agent-bridge.fake.approval',
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 }
 

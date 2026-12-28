@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\AgentBridge\Actions\CreateAgentBridgeTokenAction;
 use Capell\AgentBridge\Actions\Pages\CreateDraftPageCapabilityAction;
 use Capell\AgentBridge\Contracts\McpV1ReadCapabilityContributor;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Data\CapabilityResultData;
 use Capell\AgentBridge\Data\McpV1ReadDefinitionData;
@@ -22,6 +23,7 @@ use Capell\AgentBridge\Tests\Fixtures\McpV1\FakeWriteCapabilityAction;
 use Capell\AgentBridge\Tests\Fixtures\User;
 use Capell\AgentBridge\Tests\TestCase;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\Page;
 use Illuminate\Support\Facades\File;
 
 const MCP_V1_READ_KEY = 'capell.reviews.summary';
@@ -87,6 +89,7 @@ function mcpV1ReadPackageCapability(
         outputSchema: CapabilitySchemas::capabilityResultOutput(),
         requiresConfirmation: $risk !== CapabilityRiskEnum::Read,
         auditEvent: 'capell_fake-reviews.summary',
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     );
 }
 

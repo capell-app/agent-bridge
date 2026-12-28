@@ -6,6 +6,7 @@ use Capell\AgentBridge\Actions\ConfirmAgentBridgeCapabilityAction;
 use Capell\AgentBridge\Actions\CreateAgentBridgeTokenAction;
 use Capell\AgentBridge\Actions\InvokeAgentBridgeCapabilityPreviewAction;
 use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
@@ -13,6 +14,7 @@ use Capell\AgentBridge\Support\AgentBridgeMcpV1Policy;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
 use Capell\AgentBridge\Tests\Fixtures\User;
+use Capell\Core\Models\Page;
 
 function untrustedLabelCapability(string $key, CapabilityRiskEnum $risk, bool $requiresConfirmation): void
 {
@@ -25,6 +27,7 @@ function untrustedLabelCapability(string $key, CapabilityRiskEnum $risk, bool $r
         risk: $risk,
         actionClass: FakeCapabilityAction::class,
         requiresConfirmation: $requiresConfirmation,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 }
 

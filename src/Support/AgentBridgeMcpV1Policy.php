@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\AgentBridge\Support;
 
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\AgentBridge\Actions\Media\UploadMediaCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\ComparePageVersionsCapabilityAction;
 use Capell\AgentBridge\Actions\Pages\CreateDraftPageCapabilityAction;
@@ -949,6 +950,7 @@ final class AgentBridgeMcpV1Policy
         $path = strtolower((string) ($parts['path'] ?? '/'));
 
         return str_starts_with($path, '/admin')
+            || str_starts_with($path . '/', '/' . strtolower(AdminPanelEntrypoint::panelPath()) . '/')
             || str_starts_with($path, '/filament')
             || str_starts_with($path, '/editor')
             || str_contains($path, '/edit') ? null : $value;

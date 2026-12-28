@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
@@ -9,6 +10,7 @@ use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
 use Capell\AgentBridge\Tests\Fixtures\InstalledAgentBridgePackageServiceProvider;
 use Capell\AgentBridge\Tests\TestCase;
+use Capell\Core\Models\Page;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Config;
 use Laravel\Boost\BoostServiceProvider;
@@ -41,15 +43,19 @@ $fixture = new class('createApplication') extends TestCase
 $app = $fixture->createApplication();
 
 if ($app->bound(CapellAgentBridgeCapabilityRegistry::class)) {
-    $app->make(CapellAgentBridgeCapabilityRegistry::class)->register(new CapabilityData(
-        key: 'capell.fixture.read',
-        name: 'Fixture read capability',
-        description: 'Preview the supplied fixture payload.',
-        scope: 'capell.fixture.read',
-        server: CapabilityServerEnum::Site,
-        risk: CapabilityRiskEnum::Read,
-        actionClass: FakeCapabilityAction::class,
-    ));
+    foreach (['capell.fixture.read' => false, 'capell.fixture.public-read' => true] as $key => $public) {
+        $app->make(CapellAgentBridgeCapabilityRegistry::class)->register(new CapabilityData(
+            key: $key,
+            name: 'Fixture read capability',
+            description: 'Preview the supplied fixture payload.',
+            scope: $key,
+            server: CapabilityServerEnum::Site,
+            risk: CapabilityRiskEnum::Read,
+            actionClass: FakeCapabilityAction::class,
+            public: $public,
+            access: CapabilityAccessData::eachRecord(Page::class, 'view'),
+        ));
+    }
 }
 
 $input = new ArgvInput;

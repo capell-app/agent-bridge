@@ -210,7 +210,7 @@ final class KnowledgeRepository
         $head = (string) fread($handle, 4096);
         fclose($handle);
 
-        if (preg_match('/\A---\R(.*?)\R---(?:\R|\z)/s', $head, $frontMatter) !== 1) {
+        if (preg_match('/\A---\r?\n(.*?)\r?\n---(?:\r?\n|\z)/s', $head, $frontMatter) !== 1) {
             return null;
         }
 

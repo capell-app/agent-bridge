@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
@@ -9,6 +10,7 @@ use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
 use Capell\AgentBridge\Tests\Fixtures\User;
 use Capell\AgentBridge\Tools\Boost\PreviewBoostCapabilityTool;
+use Capell\Core\Models\Page;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Mcp\Request;
@@ -25,6 +27,7 @@ function boostPreviewRegistry(CapabilityRiskEnum $risk, ?string $policyAbility, 
         risk: $risk,
         actionClass: FakeCapabilityAction::class,
         policyAbility: $policyAbility,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     return $registry;

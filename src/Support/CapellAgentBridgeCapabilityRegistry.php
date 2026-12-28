@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Capell\AgentBridge\Support;
 
 use Capell\AgentBridge\Data\CapabilityData;
-use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
 use Capell\Core\Facades\CapellCore;
 use Illuminate\Support\Collection;
@@ -79,8 +78,7 @@ final class CapellAgentBridgeCapabilityRegistry
     public function publiclyReadable(): Collection
     {
         return $this->all()
-            ->filter(fn (CapabilityData $capability): bool => $capability->public === true)
-            ->filter(fn (CapabilityData $capability): bool => $capability->risk === CapabilityRiskEnum::Read)
+            ->filter(fn (CapabilityData $capability): bool => $capability->isPublicRead())
             ->filter(fn (CapabilityData $capability): bool => $this->requiredPackageIsAvailable($capability))
             ->values();
     }

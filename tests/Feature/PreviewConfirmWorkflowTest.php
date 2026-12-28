@@ -7,6 +7,7 @@ use Capell\AgentBridge\Actions\ConfirmAgentBridgeCapabilityAction;
 use Capell\AgentBridge\Actions\CreateAgentBridgeTokenAction;
 use Capell\AgentBridge\Actions\InvokeAgentBridgeCapabilityPreviewAction;
 use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
@@ -16,6 +17,7 @@ use Capell\AgentBridge\Models\CapellAgentBridgeToken;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
 use Capell\AgentBridge\Tests\Fixtures\User;
+use Capell\Core\Models\Page;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 
@@ -31,6 +33,7 @@ function registerFakeCapability(string $scope = 'capell.fake.write', ?string $po
         actionClass: FakeCapabilityAction::class,
         policyAbility: $policyAbility,
         auditEvent: 'capell_agent-bridge.fake.write',
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 }
 
@@ -424,6 +427,7 @@ it('stops a long-lived client from running a capability without confirmation onc
         risk: CapabilityRiskEnum::Read,
         actionClass: FakeCapabilityAction::class,
         requiresConfirmation: false,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     $user = User::query()->create(['name' => 'Stdio user', 'email' => 'stdio-user@example.com', 'password' => 'secret']);
@@ -457,6 +461,7 @@ function registerFakeImmediateCapability(?string $policyAbility = null): void
         actionClass: FakeCapabilityAction::class,
         policyAbility: $policyAbility,
         requiresConfirmation: false,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 }
 

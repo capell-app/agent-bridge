@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Capell\AgentBridge\Support;
 
 use Capell\Admin\Support\SiteScope;
+use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -116,17 +118,21 @@ final class AgentBridgePageAccess
         }
     }
 
+    /** Whether this is the person signed in, or the owner of the token in use: the one whose rights Core's own checks read. */
+    public static function isSignedIn(?Authenticatable $user): bool
+    {
+        $signedIn = auth()->user();
+
+        return $user instanceof Authenticatable
+            && $signedIn instanceof Authenticatable
+            && $signedIn::class === $user::class
+            && AgentBridgeValue::identifier($signedIn->getAuthIdentifier(), 'Signed-in user') === AgentBridgeValue::identifier($user->getAuthIdentifier(), 'User auth identifier');
+    }
+
     public static function isGlobalAdmin(Authenticatable $user): bool
     {
-        if (method_exists($user, 'isGlobalAdmin') && $user->isGlobalAdmin() === true) {
-            return true;
-        }
-
-        $superAdminRole = config('capell.roles.super_admin', 'super_admin');
-
-        return method_exists($user, 'hasRole')
-            && is_string($superAdminRole)
-            && SiteScope::isGlobalActor($user);
+        return resolve(UserAccess::class)->isGlobalAdministrator($user)
+            || SiteScope::isGlobalActor($user);
     }
 
     /** @return list<int>|null */
@@ -136,25 +142,16 @@ final class AgentBridgePageAccess
             return null;
         }
 
-        // is_callable() is true for every Eloquent model because of __call, so it would
-        // turn a user without site assignments into a crash instead of a refusal.
-        if (! method_exists($user, 'getAssignedSiteIds')) {
+        $siteIds = resolve(UserAccess::class)->assignedSiteIds($user)->unique()->values()->all();
+
+        // An account Capell can give no sites to is refused; one that merely has none yet gets an empty list.
+        if ($siteIds === [] && (InstallMode::isEmbedded() || ! method_exists($user, 'getAssignedSiteIds'))) {
             throw ValidationException::withMessages([
                 $field => __('capell-agent-bridge::admin.capability_site_forbidden'),
             ]);
         }
 
-        $assignedSiteIds = $user->getAssignedSiteIds();
-
-        $siteIds = [];
-
-        foreach ($assignedSiteIds as $siteId) {
-            if (is_int($siteId) || is_string($siteId) && ctype_digit($siteId)) {
-                $siteIds[] = (int) $siteId;
-            }
-        }
-
-        return array_values(array_unique($siteIds));
+        return array_values($siteIds);
     }
 
     private static function authorizeGlobalPage(?Authenticatable $user): void

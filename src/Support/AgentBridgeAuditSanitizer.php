@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\AgentBridge\Support;
 
+use Capell\Admin\Support\AdminPanelEntrypoint;
+
 final class AgentBridgeAuditSanitizer
 {
     private const string REDACTED = '[redacted]';
@@ -159,7 +161,7 @@ final class AgentBridgeAuditSanitizer
         $path = (string) ($parts['path'] ?? '');
         $query = (string) ($parts['query'] ?? '');
 
-        if (! str_contains($path, '/admin') || $query === '') {
+        if ((! str_contains($path, '/admin') && ! str_contains($path, '/' . AdminPanelEntrypoint::panelPath())) || $query === '') {
             return false;
         }
 

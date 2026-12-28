@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use Capell\AgentBridge\Actions\SuggestAgentBridgeCapabilitiesAction;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
+use Capell\Core\Models\Page;
 
 it('ranks capabilities from natural language intent and keeps discovery deterministic', function (): void {
     $registry = new CapellAgentBridgeCapabilityRegistry;
@@ -22,6 +24,7 @@ it('ranks capabilities from natural language intent and keeps discovery determin
         category: 'pages',
         intents: ['clone a page', 'copy an existing page', 'duplicate content'],
         examples: ['Make a safe copy of the About page called About our team.'],
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     $registry->register(new CapabilityData(
         key: 'capell.cache.clear',
@@ -33,6 +36,7 @@ it('ranks capabilities from natural language intent and keeps discovery determin
         actionClass: FakeCapabilityAction::class,
         category: 'system',
         intents: ['clear cache'],
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     app()->instance(CapellAgentBridgeCapabilityRegistry::class, $registry);
@@ -67,6 +71,7 @@ it('never suggests capabilities outside the authenticated client scopes', functi
         risk: CapabilityRiskEnum::High,
         actionClass: FakeCapabilityAction::class,
         intents: ['clone page'],
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     $registry->register(new CapabilityData(
         key: 'capell.pages.search',
@@ -77,6 +82,7 @@ it('never suggests capabilities outside the authenticated client scopes', functi
         risk: CapabilityRiskEnum::Read,
         actionClass: FakeCapabilityAction::class,
         intents: ['find page', 'open page'],
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     app()->instance(CapellAgentBridgeCapabilityRegistry::class, $registry);
@@ -102,6 +108,7 @@ it('returns useful popular actions for empty autocomplete queries', function ():
         risk: CapabilityRiskEnum::Read,
         actionClass: FakeCapabilityAction::class,
         discoveryPriority: 90,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
     $registry->register(new CapabilityData(
         key: 'capell.cache.clear',
@@ -112,6 +119,7 @@ it('returns useful popular actions for empty autocomplete queries', function ():
         risk: CapabilityRiskEnum::Medium,
         actionClass: FakeCapabilityAction::class,
         discoveryPriority: 10,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     ));
 
     app()->instance(CapellAgentBridgeCapabilityRegistry::class, $registry);

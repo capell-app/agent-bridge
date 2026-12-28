@@ -33,7 +33,7 @@ The read-only knowledge server also exposes `capell://agent-bridge/capabilities`
 
 ## Page History Reads
 
-Three reads let an assistant work with a page's saved versions so it can propose a restore that a person then runs from Page History. They use the `capell.pages.read` scope, need no confirmation, change nothing, and find the page as `capell.pages.inspect` does, so the page view permission and the token's site limit apply.
+Three reads let an assistant work with a page's saved versions so it can propose a restore that a person then runs from the page editor (**History** in the **Publish** panel). They use the `capell.pages.read` scope, need no confirmation, change nothing, and find the page as `capell.pages.inspect` does, so the page view permission and the token's site limit apply.
 
 | Capability                      | Input                                                                                | Returns                                                                                                                                                                                                                                                                             |
 | ------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -43,9 +43,11 @@ Three reads let an assistant work with a page's saved versions so it can propose
 
 The readable fields are the ones `capell.pages.inspect` shows: the page name, each translation's title, slug and content (paths such as `translations.en.title`), the public URL paths (`urls.en`: enabled URLs that are not redirects), and the values of properties that are visible to assistants (`properties.product.tagline`). Everything else in a saved version is left out, including properties hidden from assistants, URL notes and hit counts, redirect targets, disabled URLs, layout and editor settings. A field Core adds to saved versions later stays hidden until Agent Bridge lists it. A change to a field that is left out is not reported, so a restore check can list no changes while the restore would still change something; Page History shows every change. A restore check names a URL conflict only when the URL is public, and describes any other check in general terms.
 
+A page and its copy in a workspace are numbered in one line of versions. These reads work with the page's own, so numbers can be missing from the list, and a version saved for the copy is refused like one that does not exist. Versions saved before Core 1.0.100 do not say which of the two they were saved for. The list includes them, and a restore check warns with `version_of_unknown_copy`. Comparing one needs what Page History asks for, the permission to edit the page and to restore its versions, and a token also needs the `capell.pages.write` scope; without them it is refused like one that does not exist. Where pages have no copies, because Publishing Studio was never installed, every version counts as the page's own. The codes `version_without_words`, `version_without_addresses` and `version_property_values_stay` say what a restore leaves as it is.
+
 A version the page does not have is refused as an invalid request. `capell.pages.preview_rollback` also refuses a version that would put the page on a site the person or the token cannot reach. Restoring is not one of these reads: `capell.pages.rollback` is an Agent Bridge Pro capability that only a signed-in person can run from the admin, and a token cannot call it.
 
-Known limit: the reads check the site the page is on now. If a page was saved on another site and then moved, the versions saved on the earlier site are readable by a token for the current site, as they are in Core's Page History.
+Known limit: the reads check the site the page is on now. If a page was saved on another site and then moved, the versions saved on the earlier site are readable by a token for the current site, as they are in the History of the page editor.
 
 ## Register a Capability Provider
 
@@ -53,6 +55,7 @@ Packages can register a provider by tagging it with `CapellAgentBridgeCapability
 
 ```php
 use Capell\AgentBridge\Contracts\CapellAgentBridgeCapabilityProvider;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
@@ -74,6 +77,8 @@ final class DemoCapabilityProvider implements CapellAgentBridgeCapabilityProvide
             supportsPreview: true,
             requiresConfirmation: true,
             auditEvent: 'demo.cache.clear',
+            policyAbility: 'demo.clear-cache',
+            access: CapabilityAccessData::noRecords(),
         ));
     }
 }
@@ -83,6 +88,32 @@ $this->app->tag(DemoCapabilityProvider::class, CapellAgentBridgeCapabilityProvid
 ```
 
 Keys and scopes are part of the external contract. Keep them stable once a client has been issued scopes.
+
+## State Who May Use It
+
+Every capability states its permission and its record check in `access`. Agent Bridge refuses a capability that does not, for people and for tokens.
+
+- `CapabilityAccessData::eachRecord(Comment::class, 'update')` when it reads or changes records of a site. The name is a promise: your action checks that ability for every record it reads or changes.
+- `CapabilityAccessData::noRecords()` when it touches no site's records. It then also needs a `policyAbility`.
+
+Check each record with `AgentBridgeRecordAccess`. It checks the ability in the permission team of the record's own site, and refuses a record outside the sites the running token is limited to:
+
+```php
+use Capell\AgentBridge\Support\AgentBridgeRecordAccess;
+
+// One record: throws when the person may not change it.
+AgentBridgeRecordAccess::authorize($invocation->user, 'update', $comment);
+
+// A list: only the person's sites, then each record.
+AgentBridgeRecordAccess::constrainToReachableSites($query, $invocation->user);
+$comments = $query->get()->filter(
+    fn (Comment $comment): bool => AgentBridgeRecordAccess::allows($invocation->user, 'view', $comment),
+);
+```
+
+Check in both `preview()` and `execute()`. A preview shows the record, and permissions can change before it is confirmed.
+
+A read registered with `public: true` also runs for visitors, so it may return only what every visitor may see.
 
 ## Make a Read Capability Reachable with a Personal Key
 
@@ -175,15 +206,16 @@ Keep side effects in `execute()`. `preview()` should not write.
 
 Previews at the risk levels in `capell-agent-bridge.human_approval_risks` (high and destructive by default) also need human approval. `ApproveAgentBridgeConfirmationAction` records it only for the person the confirmation belongs to, outside any Agent Bridge request, while their token is still usable and they pass the capability's `policyAbility`. `ConfirmAgentBridgeCapabilityAction` then refuses with `AgentBridgeConfirmationAwaitingApprovalException` until that approval exists. The requirement is stored on the confirmation when it is previewed, so lowering it later does not release open previews. `DeclineAgentBridgeConfirmationAction` closes a confirmation for good.
 
-| Field             | Meaning                                                                             |
-| ----------------- | ----------------------------------------------------------------------------------- |
-| `scope`           | Token scope required to see and invoke the capability.                              |
-| `server`          | Server visibility, such as Boost or authenticated Site bridge.                      |
-| `risk`            | Risk level used by confirmation rules.                                              |
-| `requiredPackage` | Optional package name checked through Capell Core before the capability is visible. |
-| `policyAbility`   | Optional authorisation ability.                                                     |
-| `auditEvent`      | Event name stored by the audit action.                                              |
-| `commandPatterns` | Optional direct-command grammar owned by this capability. See below.                |
+| Field             | Meaning                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------- |
+| `scope`           | Token scope required to see and invoke the capability.                                |
+| `server`          | Server visibility, such as Boost or authenticated Site bridge.                        |
+| `risk`            | Risk level used by confirmation rules.                                                |
+| `requiredPackage` | Optional package name checked through Capell Core before the capability is visible.   |
+| `policyAbility`   | Authorisation ability. Required when `access` says the capability touches no records. |
+| `access`          | Which records it reads or changes and the ability checked for each. Required.         |
+| `auditEvent`      | Event name stored by the audit action.                                                |
+| `commandPatterns` | Optional direct-command grammar owned by this capability. See below.                  |
 
 ## Direct Command Patterns
 

@@ -87,9 +87,7 @@ final class ConfirmAgentBridgeCapabilityAction
 
         $user = AgentBridgeTokenFreshness::assertStillAllowed($token, $client, $capability->scope, $user, $capability->key);
 
-        if ($capability->policyAbility !== null) {
-            AgentBridgeCapabilityPolicy::authorize($capability, $user, $payload);
-        }
+        AgentBridgeCapabilityPolicy::authorize($capability, $user, $payload);
 
         // The token alone cannot both preview and confirm a high-risk change: the person
         // it acts as must have approved this exact confirmation in the admin. The stored

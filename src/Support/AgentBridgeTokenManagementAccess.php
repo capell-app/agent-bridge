@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\AgentBridge\Support;
 
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -31,7 +32,7 @@ final class AgentBridgeTokenManagementAccess
         }
 
         return $actor instanceof Authorizable
-            && $actor->can(self::MANAGE_PERMISSION)
+            && CapellAbility::allowsFor($actor, self::MANAGE_PERMISSION)
             && Gate::forUser($actor)->allows('update', $owner);
     }
 

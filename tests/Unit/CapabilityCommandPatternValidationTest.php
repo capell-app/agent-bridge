@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use Capell\AgentBridge\Data\Capabilities\ClonePageCapabilityInputData;
+use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityCommandPatternData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\FakeCapabilityAction;
+use Capell\Core\Models\Page;
 use Spatie\LaravelData\Data;
 
 /**
@@ -40,6 +42,7 @@ function patternedCapability(
             'additionalProperties' => false,
         ],
         commandPatterns: $patterns,
+        access: CapabilityAccessData::eachRecord(Page::class, 'view'),
     );
 }
 

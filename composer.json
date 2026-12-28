@@ -25,8 +25,8 @@
     },
     "require": {
         "php": "^8.4",
-        "capell-app/admin": "^1.0.92",
-        "capell-app/core": "^1.0.92",
+        "capell-app/admin": "^1.0.100",
+        "capell-app/core": "^1.0.100",
         "laravel/framework": "^12.61.1|^13.12.0",
         "laravel/mcp": "^0.6|^0.7|^0.9|^1.0",
         "lorisleiva/laravel-actions": "^2.8",
@@ -37,7 +37,11 @@
         "capell-app/agent-bridge-pro": "self.version"
     },
     "conflict": {
-        "capell-app/privacy-center": "<1.1.10"
+        "capell-app/ai-creator": "<1.2.12",
+        "capell-app/comments": "<1.1.20",
+        "capell-app/live-chat": "<1.1.15",
+        "capell-app/privacy-center": "<1.1.10",
+        "capell-app/social-feeds": "<1.1.21"
     },
     "require-dev": {
         "orchestra/testbench": "^9.15|^10.8|^11.0",
