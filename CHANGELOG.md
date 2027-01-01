@@ -4,8 +4,34 @@ All notable changes to `capell-app/agent-bridge` will be documented in this file
 
 ## Unreleased
 
+- **Upgrade note:** the list of what an assistant asked to confirm for somebody else is shown only to people with the `agent-bridge.view-audit` permission, like the list of what it did. Whoever declines confirmations for other people needs it too. Your own list needs no permission.
+- A time that does not exist, such as "25:00 tomorrow", is refused with a plain message.
+- Installing through the bridge asks for the same right as the Extensions page.
+- **Upgrade note:** the history of what an assistant did for somebody else is shown only to people with the `agent-bridge.view-audit` permission. Give it to everyone who should read it. Your own history needs no permission.
+- An approved change that Capell refuses because the page is open elsewhere or was changed in the meantime keeps its approval, and every approved change that fails is in the history.
+- The history also shows who made and who revoked an agent key.
+- A new agent key offers only permissions that open something to an assistant. Publishing, installing or looking up packages, clearing the cache and changing site settings are gone from the list; existing keys work as before.
+- An assistant finds the page that is called exactly what you say, or that has exactly this address, also when many other names contain the word.
+- With the admin in German, the example commands are the English ones that the command centre understands, with a note that says so. Speech is recognised in English.
+- A search through an assistant says that more pages follow when the largest page of results is full.
+- The addresses an assistant is told for a page leave out the ones that are switched off.
+- The privacy export and the erasure of a person take in the prompts they saved.
+- The summary on a user page no longer counts a revoked key as active, nor its date as the next to expire.
+- The health check also looks for the table of uploads.
+- The guides name the right version number for updating a draft, and no longer promise saving a scratch copy.
+
+- The record of what assistants did is cleared every day as the settings say. `capell:agent-bridge-prune-audit` was never scheduled.
+- A command and a public page need less memory: the Extensions screen is loaded only when somebody opens the admin.
+- Looking for, inspecting and installing packages through an assistant follows the right to manage extensions as Capell reads it: with the next release of Core it counts only for somebody who looks after every site.
+- Lists, clean-ups and links between tables find their rows through an index. Run the new migration.
+- A key stops working when its owner may no longer sign in to the admin. A refusal for that reason has its own message, so it no longer reads like a wrong key.
+- When agent keys cannot be read, the health check names the missing table or columns, and the error itself is in the application log. It used to say "run the Agent Bridge migrations" for every fault.
+- When an agent changes the title of a page that has a formatted heading, the answer says that visitors still read the old heading, and how to change it.
+- A page cloned with a new title does not take the formatted heading of the old title along.
 - A note that starts with its own settings is read whole when a line in it ends in a letter such as "х" or "à".
 - When something stops a restore, the message says where to look in the page editor: **History**, in the **Publish** panel.
+- "Schedule the page to publish at 09:00" means nine o'clock at the page's site, as in the page editor. It was read by the clock of the server. The preview and the result say the day, the time and the time zone.
+- A time may be typed as people say it: "09:00 tomorrow", "1 September 2027 at 09:00", "18:00 next Friday". Capell's own examples for scheduling a page were refused as no date.
 - The Laravel Boost guide says which commands Boost can preview: only reads that visitors may run. Boost has nobody signed in, so every other command is refused there.
 - An assistant, and the Capell AI Command Centre, work with a page's own versions. Versions saved for the page's copy in a workspace are numbered in the same line, so numbers can be missing. Undoing an assistant's change goes back to the page's own version from before it, also when that copy was saved in between. When a version brings back only part of the page, the preview says what stays as it is.
 - With Publishing Studio, comparing versions that were saved before Core 1.0.100 needs the permission to edit the page and to restore its versions, as Page History does, and a token also needs the scope to edit pages. Those versions do not say whether they belong to the page or to its copy in a workspace. A token that can only read compares the versions saved from now on.

@@ -17,8 +17,10 @@ use Capell\Core\Actions\Extensions\VerifyInstalledExtensionAction;
 use Capell\Core\Data\Extensions\ExtensionVerificationReportData;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 use Capell\Core\Support\CapellCoreManager;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -95,15 +97,17 @@ it('finds a package by a term that appears only in its description', function ()
     expect(array_column($packages, 'name'))->toBe(['vendor/analytics-suite']);
 });
 
+// Outcome: a package is installed once, with the choices that were shown before, and never without them being shown.
 it('installs only a Composer-present discovered package after an impact preview', function (): void {
     $manager = resolve(CapellCoreManager::class);
     $manager->registerPackage(
         name: 'vendor/agent-installable',
         type: PackageTypeEnum::Plugin,
-        path: dirname(__DIR__) . '/Fixtures/installable-package',
+        path: __DIR__ . '/../Fixtures/installable-package',
         description: 'Safe local install fixture.',
     );
     $manager->forcePackageInstalled('vendor/agent-installable', false);
+
     $invocation = packageInvocation('capell.packages.install', [
         'package' => 'Agent Installable',
     ]);
@@ -156,8 +160,31 @@ it('refuses to install a registered package whose code is not in Composer', func
     )))->toThrow(ValidationException::class, 'will not download remote code');
 });
 
+it('leaves the packages of the installation to somebody who looks after every site', function (): void {
+    config()->set('activitylog', require dirname(__DIR__, 4) . '/vendor/spatie/laravel-activitylog/config/activitylog.php');
+    $manager = resolve(CapellCoreManager::class);
+    $manager->registerPackage(
+        name: 'vendor/agent-installable',
+        type: PackageTypeEnum::Plugin,
+        path: __DIR__ . '/../Fixtures/installable-package',
+        description: 'Safe local install fixture.',
+    );
+    $manager->forcePackageInstalled('vendor/agent-installable', false);
+    Site::factory()->createOne();
+
+    $person = new User(['id' => 1, 'name' => 'Looks after no site']);
+    $administrator = new User(['id' => 2, 'name' => 'Looks after every site']);
+    $administrator->globalAdmin = true;
+
+    $preview = static fn (User $user): CapabilityResultData => (new InstallPackageCapabilityAction)
+        ->preview(packageInvocation('capell.packages.install', ['package' => 'Agent Installable'], $user));
+
+    expect(static fn (): CapabilityResultData => $preview($person))->toThrow(AuthorizationException::class)
+        ->and($preview($administrator)->ok)->toBeTrue();
+});
+
 /** @param array<string, mixed> $payload */
-function packageInvocation(string $capabilityKey, array $payload): CapabilityInvocationData
+function packageInvocation(string $capabilityKey, array $payload, ?User $user = null): CapabilityInvocationData
 {
     return new CapabilityInvocationData(
         capability: new CapabilityData(
@@ -171,6 +198,6 @@ function packageInvocation(string $capabilityKey, array $payload): CapabilityInv
             access: CapabilityAccessData::eachRecord(Page::class, 'view'),
         ),
         payload: $payload,
-        user: new User(['id' => 1, 'name' => 'Package admin']),
+        user: $user ?? new User(['id' => 1, 'name' => 'Package admin']),
     );
 }

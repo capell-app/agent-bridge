@@ -44,6 +44,7 @@ use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Blade;
@@ -96,6 +97,7 @@ final class AgentBridgeServiceProvider extends ServiceProvider
         $this->registerBuiltInCapabilities();
         $this->registerTaggedCapabilityProviders();
         $this->registerCommands();
+        $this->registerPruneSchedule();
         $this->registerPrivacyContributors();
         $this->app->tag([AgentBridgeConnectivityDoctorCheck::class], DoctorCheck::TAG);
     }
@@ -232,6 +234,13 @@ final class AgentBridgeServiceProvider extends ServiceProvider
 
         RegisterProviderCommandsInCurrentProcessAction::run(function (): void {
             $this->commands([PruneAgentBridgeAuditEntriesCommand::class, AgentConnectCommand::class]);
+        });
+    }
+
+    private function registerPruneSchedule(): void
+    {
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command('capell:agent-bridge-prune-audit')->daily()->withoutOverlapping()->onOneServer();
         });
     }
 

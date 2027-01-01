@@ -6,6 +6,7 @@ namespace Capell\AgentBridge\Extenders;
 
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Support\Bridges\AbstractUserResourceBridge;
+use Capell\AgentBridge\Enums\AgentBridgeTokenLifecycleStatus;
 use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeAuditEntriesRelationManager;
 use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeConfirmationsRelationManager;
 use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeTokensRelationManager;
@@ -81,25 +82,23 @@ final class AgentBridgeUserSchemaExtender extends AbstractUserResourceBridge
     public function summarizeUserActivity(Model $user): array
     {
         $tokens = AgentBridgeTokensRelationManager::scopedQueryForUser(CapellAgentBridgeToken::query(), $user)->get();
-        $confirmations = AgentBridgeConfirmationsRelationManager::scopedQueryForUser(CapellAgentBridgeConfirmation::query(), $user)->get();
-        $auditEntries = AgentBridgeAuditEntriesRelationManager::scopedQueryForUser(CapellAgentBridgeAuditEntry::query(), $user)->get();
-        $now = Date::now();
+        $activeTokens = $tokens->filter(fn (CapellAgentBridgeToken $token): bool => $token->lifecycleStatus() === AgentBridgeTokenLifecycleStatus::Active);
         $lastUsedAt = $tokens
             ->pluck('last_used_at')
             ->filter()
             ->max();
-        $nextExpiryAt = $tokens
+        $nextExpiryAt = $activeTokens
             ->pluck('expires_at')
-            ->filter(fn (mixed $expiresAt): bool => $this->parseDate($expiresAt)?->greaterThanOrEqualTo($now) === true)
+            ->filter()
             ->min();
 
         return [
             'tokens' => $tokens->count(),
-            'confirmations' => $confirmations->count(),
-            'approved' => $confirmations->whereNotNull('used_at')->count(),
-            'audit_entries' => $auditEntries->count(),
-            'active' => $tokens->reject(fn (CapellAgentBridgeToken $token): bool => $token->isExpired())->count(),
-            'expired' => $tokens->filter(fn (CapellAgentBridgeToken $token): bool => $token->isExpired())->count(),
+            'confirmations' => AgentBridgeConfirmationsRelationManager::scopedQueryForUser(CapellAgentBridgeConfirmation::query(), $user)->count(),
+            'approved' => AgentBridgeConfirmationsRelationManager::scopedQueryForUser(CapellAgentBridgeConfirmation::query(), $user)->whereNotNull('used_at')->count(),
+            'audit_entries' => AgentBridgeAuditEntriesRelationManager::scopedQueryForUser(CapellAgentBridgeAuditEntry::query(), $user)->count(),
+            'active' => $activeTokens->count(),
+            'expired' => $tokens->filter(fn (CapellAgentBridgeToken $token): bool => $token->lifecycleStatus() === AgentBridgeTokenLifecycleStatus::Expired)->count(),
             'last_used' => $this->formatDate($lastUsedAt),
             'next_expiry' => $this->formatDate($nextExpiryAt),
         ];

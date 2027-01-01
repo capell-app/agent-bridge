@@ -63,21 +63,20 @@ final class AgentBridgeTokensRelationManager extends RelationManager
             ->where('user_id', $user->getKey());
     }
 
-    /** @return array<string, string> */
+    /**
+     * Only permissions that open at least one command to an assistant.
+     *
+     * @return array<string, string>
+     */
     public static function scopeOptions(): array
     {
         return [
             '*' => __('capell-agent-bridge::admin.scope_all'),
-            'capell.cache.run' => __('capell-agent-bridge::admin.scope_cache_run'),
             RequireAgentBridgeScope::KNOWLEDGE_READ => __('capell-agent-bridge::admin.scope_knowledge_read'),
             'capell.pages.read' => __('capell-agent-bridge::admin.scope_pages_read'),
             'capell.pages.write' => __('capell-agent-bridge::admin.scope_pages_write'),
-            'capell.pages.publish' => __('capell-agent-bridge::admin.scope_pages_publish'),
             'capell.media.write' => __('capell-agent-bridge::admin.scope_media_write'),
-            'capell.packages.read' => __('capell-agent-bridge::admin.scope_packages_read'),
-            'capell.packages.install' => __('capell-agent-bridge::admin.scope_packages_install'),
             'capell.sites.read' => __('capell-agent-bridge::admin.scope_sites_read'),
-            'capell.sites.configure' => __('capell-agent-bridge::admin.scope_sites_configure'),
         ];
     }
 
@@ -164,7 +163,7 @@ final class AgentBridgeTokensRelationManager extends RelationManager
                     ->searchable(),
                 TextColumn::make('scopes')
                     ->label(__('capell-agent-bridge::admin.scopes'))
-                    ->formatStateUsing(fn (CapellAgentBridgeToken $record): string => implode(', ', $record->scopes))
+                    ->formatStateUsing(static fn (string $state): string => self::scopeOptions()[$state] ?? $state)
                     ->wrap(),
                 TextColumn::make('limits')
                     ->label(__('capell-agent-bridge::admin.token_limits'))

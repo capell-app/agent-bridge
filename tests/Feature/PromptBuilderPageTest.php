@@ -7,6 +7,7 @@ use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Livewire\Header\AdminTools;
 use Capell\AgentBridge\Actions\BuildAgentBridgePromptAction;
 use Capell\AgentBridge\Actions\Fixtures\PrepareAgentBridgeScreenshotAction;
+use Capell\AgentBridge\Actions\InterpretAgentBridgeCommandAction;
 use Capell\AgentBridge\Actions\SaveAgentBridgePromptAction;
 use Capell\AgentBridge\Data\AgentBridgePromptData;
 use Capell\AgentBridge\Data\CapabilityAccessData;
@@ -14,6 +15,7 @@ use Capell\AgentBridge\Data\CapabilityCommandPatternData;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
+use Capell\AgentBridge\Enums\CommandInterpretationOutcomeEnum;
 use Capell\AgentBridge\Filament\Pages\CapellAgentBridgePromptBuilderPage;
 use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeAuditEntriesRelationManager;
 use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeConfirmationsRelationManager;
@@ -752,3 +754,20 @@ it('offers the page only to people who may use a command, and hides the links to
         ->and((new PromptBuilderAdminTool)->render())->toBe('');
     Livewire::test(CapellAgentBridgePromptBuilderPage::class)->assertForbidden();
 });
+
+it('offers example commands that are understood in every language', function (string $locale, bool $explained): void {
+    app()->setLocale($locale);
+    $user = User::query()->create(['name' => 'Example Reader', 'email' => 'example-reader@example.com', 'password' => 'password']);
+    $this->actingAs($user);
+
+    foreach (['open', 'create', 'clone', 'publish', 'package'] as $example) {
+        $command = (string) __('capell-agent-bridge::admin.command_example_' . $example);
+
+        expect(InterpretAgentBridgeCommandAction::run($command)->outcome)->toBe(CommandInterpretationOutcomeEnum::Exact, $command);
+    }
+
+    $page = Livewire::test(CapellAgentBridgePromptBuilderPage::class);
+    $explained
+        ? $page->assertSee(__('capell-agent-bridge::admin.command_language_note'))
+        : $page->assertDontSee(__('capell-agent-bridge::admin.command_language_note'));
+})->with(['English' => ['en', false], 'German' => ['de', true]]);

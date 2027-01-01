@@ -45,7 +45,7 @@ final class AgentBridgeCapabilityPolicy
         $ability = $capability->policyAbility;
 
         self::withinSiteTeam($capability, $user, $payload, static function () use ($user, $ability): void {
-            Gate::forUser($user)->authorize($ability);
+            resolve(AgentBridgePolicyAuthorizer::class)->authorize($user, $ability);
         });
     }
 
@@ -138,13 +138,11 @@ final class AgentBridgeCapabilityPolicy
             return false;
         }
 
-        $gate = Gate::forUser($user);
-
         if ($capability->policyAbility !== null) {
-            return $gate->allows($capability->policyAbility);
+            return resolve(AgentBridgePolicyAuthorizer::class)->allows($user, $capability->policyAbility);
         }
 
-        return $gate->allows($capability->access?->recordAbility === 'create' ? 'create' : 'viewAny', $capability->access?->recordModel);
+        return Gate::forUser($user)->allows($capability->access?->recordAbility === 'create' ? 'create' : 'viewAny', $capability->access?->recordModel);
     }
 
     private static function assertStatesAccess(CapabilityData $capability): void

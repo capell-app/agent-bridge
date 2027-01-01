@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use Capell\AgentBridge\Health\AgentBridgeHealthCheck;
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 
 it('returns a compatible capell api version', function (): void {
@@ -39,6 +42,16 @@ it('checks that agent bridge database tables exist', function (): void {
     expect($tableCheck)->not->toBeNull()
         ->and($tableCheck->passed)->toBeTrue()
         ->and($tableCheck->message)->toContain('All required Agent Bridge tables are present');
+});
+
+it('says so when the table that uploads need is missing', function (): void {
+    Schema::dropIfExists('capell_agent_bridge_media_uploads');
+
+    $tableCheck = AgentBridgeHealthCheck::runDiagnostics()->first(fn (DoctorCheckResultData $check): bool => $check->id === 'legacy.agent.bridge.database.tables');
+
+    throw_unless($tableCheck instanceof DoctorCheckResultData, RuntimeException::class, 'Agent Bridge database tables health check was not returned.');
+
+    expect($tableCheck->passed)->toBeFalse();
 });
 
 it('uses package-safe remediation when database tables are missing', function (): void {
@@ -156,12 +169,60 @@ it('fails the connectivity check for each missing connection requirement', funct
     'rate limits off' => ['capell-agent-bridge.rate_limit_enabled', false, 'rate limits are off'],
 ]);
 
-it('fails the connectivity check when agent keys cannot be read', function (): void {
+it('names the missing table when agent keys cannot be read', function (): void {
+    Exceptions::fake();
     config()->set('capell-agent-bridge.audit_hash_secret', 'audit-secret');
     Schema::drop('capell_agent_bridge_tokens');
 
     $check = AgentBridgeHealthCheck::checkConnectivity();
 
     expect($check->passed)->toBeFalse()
-        ->and($check->message)->toContain('agent keys cannot be read');
+        ->and($check->message)->toContain('agent keys cannot be read')
+        ->and($check->message)->toContain('capell_agent_bridge_tokens is missing');
+    Exceptions::assertReported(QueryException::class);
+});
+
+it('names the missing columns when the table of agent keys is outdated', function (): void {
+    config()->set('capell-agent-bridge.audit_hash_secret', 'audit-secret');
+    Schema::drop('capell_agent_bridge_tokens');
+    Schema::create('capell_agent_bridge_tokens', function (Blueprint $table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('token_hash');
+        $table->morphs('user');
+        $table->json('scopes');
+        $table->timestamp('last_used_at')->nullable();
+        $table->timestamp('expires_at')->nullable();
+        $table->timestamps();
+    });
+
+    $check = AgentBridgeHealthCheck::checkConnectivity();
+
+    expect($check->passed)->toBeFalse()
+        ->and($check->message)->toContain('is_enabled')
+        ->and($check->message)->toContain('revoked_at')
+        ->and($check->message)->not->toContain('token_hash')
+        ->and($check->message)->toContain('database/migrations');
+});
+
+it('keeps the database error out of the message when the database does not answer', function (): void {
+    Exceptions::fake();
+    config()->set('capell-agent-bridge.audit_hash_secret', 'audit-secret');
+    config()->set('database.connections.unreachable', [
+        'driver' => 'sqlite',
+        'database' => '/nowhere/secret-host/keys.sqlite',
+    ]);
+    $default = config('database.default');
+    config()->set('database.default', 'unreachable');
+
+    try {
+        $check = AgentBridgeHealthCheck::checkConnectivity();
+    } finally {
+        config()->set('database.default', $default);
+    }
+
+    expect($check->passed)->toBeFalse()
+        ->and($check->message)->toContain('application log')
+        ->and($check->message)->not->toContain('secret-host');
+    Exceptions::assertReportedCount(1);
 });

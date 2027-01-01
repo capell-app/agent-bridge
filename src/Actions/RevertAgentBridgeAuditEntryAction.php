@@ -18,6 +18,7 @@ use Capell\Core\Actions\PageDeletedAction;
 use Capell\Core\EventSourcing\Exceptions\EventSourcingException;
 use Capell\Core\EventSourcing\Exceptions\RollbackBlocked;
 use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
+use Capell\Core\EventSourcing\Rollback\RollbackPreviewData;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\PageTree\PageTreeLock;
@@ -207,7 +208,13 @@ final class RevertAgentBridgeAuditEntryAction
         }
 
         try {
-            ApplyRollbackAction::run($page, $versionBefore);
+            // Nobody has changed the page since, so everything goes back as it was, its address with a redirect. An
+            // older Core does that without being asked, and does not know the choices.
+            $asItWas = property_exists(RollbackPreviewData::class, 'oldAddresses')
+                ? ['restoreAddress' => true, 'removeAddedLanguages' => true, 'restoreDates' => true]
+                : [];
+
+            ApplyRollbackAction::run($page, $versionBefore, ...$asItWas);
         } catch (RollbackBlocked) {
             throw new AgentBridgeRevertRefusedException(__('capell-agent-bridge::admin.revert_blocked'));
         } catch (EventSourcingException) {

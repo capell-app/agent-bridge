@@ -6,11 +6,15 @@ use Capell\AgentBridge\Actions\ApproveAgentBridgeConfirmationAction;
 use Capell\AgentBridge\Actions\ConfirmAgentBridgeCapabilityAction;
 use Capell\AgentBridge\Actions\CreateAgentBridgeTokenAction;
 use Capell\AgentBridge\Actions\InvokeAgentBridgeCapabilityPreviewAction;
+use Capell\AgentBridge\Contracts\CapellAgentBridgeCapabilityAction;
 use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
 use Capell\AgentBridge\Data\CapabilityAccessData;
 use Capell\AgentBridge\Data\CapabilityData;
+use Capell\AgentBridge\Data\CapabilityInvocationData;
+use Capell\AgentBridge\Data\CapabilityResultData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
+use Capell\AgentBridge\Exceptions\AgentBridgeMcpV1ContentLockedException;
 use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
 use Capell\AgentBridge\Models\CapellAgentBridgeConfirmation;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
@@ -142,6 +146,56 @@ it('previews and confirms a mutating capability with the same payload', function
     ))->toThrow(AuthorizationException::class, 'The Agent Bridge confirmation token is invalid or expired.');
 });
 
+it('keeps an approved change ready and records the refusal when someone is editing the page', function (): void {
+    registerFakeCapability();
+
+    $user = User::query()->create([
+        'name' => 'Test User',
+        'email' => 'locked@example.com',
+        'password' => 'secret',
+    ]);
+
+    $token = agentBridgeCreatedToken(CreateAgentBridgeTokenAction::run($user, 'Test client', ['capell.fake.write']));
+    $client = AuthenticatedAgentBridgeClientData::fromToken($token);
+    $payload = ['name' => 'Example'];
+    $preview = InvokeAgentBridgeCapabilityPreviewAction::run(
+        capabilityKey: 'capell.fake.write',
+        payload: $payload,
+        client: $client,
+        token: $token,
+        user: $user,
+    );
+    approveAgentBridgePreview($preview, $user);
+
+    $confirm = static fn (): array => ConfirmAgentBridgeCapabilityAction::run(
+        confirmationToken: agentBridgeConfirmationToken($preview),
+        payload: $payload,
+        client: $client,
+        token: $token,
+        user: $user,
+    );
+
+    app()->bind(FakeCapabilityAction::class, static fn (): CapellAgentBridgeCapabilityAction => new class implements CapellAgentBridgeCapabilityAction
+    {
+        public function preview(CapabilityInvocationData $invocation): CapabilityResultData
+        {
+            return new CapabilityResultData(ok: true, message: 'Previewed.');
+        }
+
+        public function execute(CapabilityInvocationData $invocation): CapabilityResultData
+        {
+            throw new AgentBridgeMcpV1ContentLockedException('Record is locked by another editor.');
+        }
+    });
+
+    expect($confirm)->toThrow(AgentBridgeMcpV1ContentLockedException::class)
+        ->and(CapellAgentBridgeAuditEntry::query()->where('event', 'capell_agent-bridge.capability.failed')->where('capability_key', 'capell.fake.write')->exists())->toBeTrue();
+
+    app()->offsetUnset(FakeCapabilityAction::class);
+
+    expect($confirm()['mode'])->toBe('confirmed');
+});
+
 it('rejects confirmation when the payload changes after preview', function (): void {
     registerFakeCapability();
 
@@ -230,6 +284,7 @@ it('redacts sensitive payload and result fragments before writing audit entries'
     expect($resultPayload['accessToken'] ?? null)->toBe('secret-access-token');
 
     $auditEntries = CapellAgentBridgeAuditEntry::query()
+        ->whereNotNull('capability_key')
         ->orderBy('id')
         ->get();
 
@@ -478,7 +533,6 @@ it('runs an internal client inside a token request without borrowing that reques
         capabilityKey: 'capell.fake.read_now',
         payload: ['name' => 'Internal'],
         client: $internalClient,
-        token: null,
         user: $requestOwner,
     );
 
@@ -487,7 +541,6 @@ it('runs an internal client inside a token request without borrowing that reques
             capabilityKey: 'capell.fake.write',
             payload: ['name' => 'Internal'],
             client: $internalClient,
-            token: null,
             user: $requestOwner,
         ))->toThrow(AuthorizationException::class, 'Agent Bridge capability [capell.fake.write] needs confirmation, which requires a token client.');
 
@@ -504,7 +557,6 @@ it('refuses a token client whose token is missing rather than skipping the fresh
         capabilityKey: 'capell.fake.read_now',
         payload: ['name' => 'Tokenless'],
         client: $client,
-        token: null,
         user: $user,
     ))->toThrow(AuthorizationException::class, 'Agent Bridge token context is required.');
 

@@ -91,6 +91,11 @@ final class ClonePageCapabilityAction implements CapellAgentBridgeCapabilityActi
                         ? $targetSlug
                         : $this->uniqueCloneSlug($source, $translationLanguageId);
 
+                    // The formatted heading says the old title, and visitors would read it above a page with a new one.
+                    if ($isTargetLanguage && $targetTitle !== null && $targetTitle !== $translation->title) {
+                        unset($meta['title_html']);
+                    }
+
                     return [
                         'language_id' => $translationLanguageId,
                         'title' => $isTargetLanguage && $targetTitle !== null

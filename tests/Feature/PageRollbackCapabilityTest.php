@@ -250,7 +250,9 @@ it('refuses while another editor has the page open', function (): void {
 
     expect(fn (): array => ConfirmAgentBridgeAdminCapabilityAction::run($token, $admin))
         ->toThrow(AgentBridgeMcpV1ContentLockedException::class)
-        ->and($page->refresh()->name)->toBe('Later title');
+        ->and($page->refresh()->name)->toBe('Later title')
+        // The history says that the approved change did not happen.
+        ->and(CapellAgentBridgeAuditEntry::query()->where('event', 'capell_agent-bridge.admin.failed')->sole()->getAttribute('user_id'))->toEqual($admin->getKey());
 });
 
 it('refuses a version that is not earlier than the current one', function (): void {

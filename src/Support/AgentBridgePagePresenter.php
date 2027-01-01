@@ -6,7 +6,9 @@ namespace Capell\AgentBridge\Support;
 
 use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
+use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -54,6 +56,7 @@ final class AgentBridgePagePresenter
 
         /** @var Collection<int, string> $urls */
         $urls = $page->pageUrls
+            ->filter(static fn (PageUrl $pageUrl): bool => $pageUrl->status && ($pageUrl->getAttributes()['type'] ?? null) !== UrlTypeEnum::Redirect->value)
             ->pluck('url')
             ->filter(fn (mixed $url): bool => is_string($url) && $url !== '')
             ->unique()

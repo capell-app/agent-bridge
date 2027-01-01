@@ -13,6 +13,8 @@ use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
 use Capell\AgentBridge\Providers\AgentBridgeServiceProvider;
 use Capell\AgentBridge\Tests\Fixtures\InstalledAgentBridgePackageServiceProvider;
+use Capell\AgentBridge\Tests\Fixtures\PanelUser;
+use Capell\AgentBridge\Tests\Fixtures\RoleUser;
 use Capell\AgentBridge\Tests\Fixtures\SiteAssignedUser;
 use Capell\AgentBridge\Tests\Fixtures\User;
 use Capell\Core\Facades\CapellCore;
@@ -69,6 +71,8 @@ abstract class TestCase extends OrchestraTestCase
         Relation::morphMap([
             'agent-bridge_user' => User::class,
             'agent-bridge_site_assigned_user' => SiteAssignedUser::class,
+            'agent-bridge_panel_user' => PanelUser::class,
+            'agent-bridge_role_user' => RoleUser::class,
         ]);
     }
 

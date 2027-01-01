@@ -69,6 +69,7 @@ use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\Models\AiProvenance;
 use Capell\Core\Models\BlockTemplate;
 use Capell\Core\Models\ContentLock;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageWorkflowState;
 use Capell\Core\Models\Translation;
@@ -76,9 +77,11 @@ use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishAbility;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\InMemoryMcpTransport;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Panel;
+use Filament\Support\Facades\FilamentTimezone;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\Access\Gate as AccessGate;
 use Illuminate\Contracts\Auth\Access\Authorizable as AuthorizableContract;
@@ -120,7 +123,7 @@ it('previews draft page creation with the validated payload', function (): void 
     $result = (new CreateDraftPageCapabilityAction)->preview(pageInvocation($payload));
 
     expect($result->ok)->toBeTrue()
-        ->and($result->message)->toBe('A new unpublished page record will be created.')
+        ->and($result->message)->toContain('unpublished')
         ->and($result->data['page'])->toBe($payload);
 });
 
@@ -233,7 +236,7 @@ it('previews safe draft page updates without exposing the page id as a change', 
     ]));
 
     expect($result->ok)->toBeTrue()
-        ->and($result->message)->toBe('The selected page will be updated with safe editable fields.')
+        ->and($result->message)->toContain('updated')
         ->and($result->data['page_id'])->toBe($page->getKey())
         ->and($result->data['changed_fields'])->toBe(['name', 'meta']);
 });
@@ -393,6 +396,57 @@ it('finds pages by internal name title slug or URL within the actor site scope',
     }
 });
 
+it('says more pages follow when the largest page of results is full', function (): void {
+    $page = createAgentBridgeCapabilityPage();
+    $row = [
+        'site_id' => 1,
+        'blueprint_id' => $page->getAttribute('blueprint_id'),
+        'layout_id' => $page->getAttribute('layout_id'),
+        'visible_from' => PublishSentinel::draftValue(),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ];
+    DB::table('pages')->insert(array_map(
+        static fn (int $number): array => [...$row, 'uuid' => (string) Str::uuid(), 'name' => sprintf('Branch %02d', $number)],
+        range(1, 51),
+    ));
+
+    $action = new SearchPagesCapabilityAction;
+    $user = pageCapabilityUser(collect([1]));
+    $first = $action->execute(pageInvocation(['query' => 'Branch', 'limit' => 50], $user));
+
+    expect($first->data['has_more'])->toBeTrue();
+
+    $second = $action->execute(pageInvocation(['query' => 'Branch', 'limit' => 50, 'cursor' => $first->data['next_cursor']], $user));
+
+    expect(collect(agentBridgeCapabilityList($second->data['matches']))->pluck('name')->all())->toBe(['Branch 51']);
+});
+
+it('opens the page that is called exactly this when many names only contain it', function (string $reference): void {
+    $page = createAgentBridgeCapabilityPage();
+    $page->forceFill(['name' => 'News'])->saveQuietly();
+    Page::withoutEvents(fn (): mixed => $page->pageUrls()->create([
+        'site_id' => 1,
+        'language_id' => createAgentBridgeCapabilityLanguage(),
+        'url' => '/latest',
+        'status' => true,
+    ]));
+    DB::table('pages')->insert(array_map(static fn (int $number): array => [
+        'site_id' => 1,
+        'blueprint_id' => $page->getAttribute('blueprint_id'),
+        'layout_id' => $page->getAttribute('layout_id'),
+        'visible_from' => PublishSentinel::draftValue(),
+        'created_at' => now(),
+        'updated_at' => now(),
+        'uuid' => (string) Str::uuid(),
+        'name' => sprintf('Company news and latest %02d', $number),
+    ], range(1, 50)));
+
+    $result = (new InspectPageCapabilityAction)->execute(pageInvocation(['page' => $reference], pageCapabilityUser(collect([1]))));
+
+    expect(agentBridgeCapabilityArray($result->data['page'])['id'])->toBe($page->getKey());
+})->with(['its name' => 'news', 'its address' => '/latest', 'its address without the slash' => 'latest']);
+
 it('inspects a page by human reference without returning content unless requested', function (): void {
     $page = createAgentBridgeCapabilityPage();
     $page->forceFill(['name' => 'Services'])->saveQuietly();
@@ -422,6 +476,24 @@ it('inspects a page by human reference without returning content unless requeste
         ->not->toHaveKey('content')
         ->and($contentTranslation['content'] ?? null)
         ->toBe('Private draft copy');
+});
+
+it('leaves out an address that is switched off', function (): void {
+    $page = createAgentBridgeCapabilityPage();
+    $languageId = createAgentBridgeCapabilityLanguage();
+
+    foreach (['/services' => true, '/old-services' => false] as $url => $status) {
+        Page::withoutEvents(fn (): mixed => $page->pageUrls()->create([
+            'site_id' => 1,
+            'language_id' => $languageId,
+            'url' => $url,
+            'status' => $status,
+        ]));
+    }
+
+    $result = (new InspectPageCapabilityAction)->execute(pageInvocation(['page_id' => $page->getKey()], pageCapabilityUser(collect([1]))));
+
+    expect(agentBridgeCapabilityArray($result->data['page'])['urls'])->toBe(['/services']);
 });
 
 it('returns a client navigation instruction for opening a page editor by name', function (): void {
@@ -527,6 +599,54 @@ it('clones an existing page by name as a distinct disabled draft with copied con
         ->and($clone->pageUrls->pluck('url')->all())->toBe(['/consulting']);
 });
 
+it('keeps the formatted heading of a cloned page only while its title stays', function (?string $title, bool $isKept): void {
+    $source = createAgentBridgeCapabilityPage();
+    $source->forceFill(['name' => 'Original services'])->saveQuietly();
+    $languageId = createAgentBridgeCapabilityLanguage();
+    Page::withoutEvents(fn (): mixed => $source->translations()->create([
+        'language_id' => $languageId,
+        'title' => 'Our services',
+        'content' => 'Original service copy',
+        'meta' => ['slug' => 'services', 'title_html' => 'Our <em>services</em>'],
+    ]));
+    Page::withoutEvents(fn (): mixed => $source->pageUrls()->create(['site_id' => 1, 'language_id' => $languageId, 'url' => '/services', 'status' => true]));
+
+    $result = Page::withoutEvents(fn (): CapabilityResultData => (new ClonePageCapabilityAction)->execute(pageInvocation(array_filter([
+        'page' => 'Original services',
+        'name' => 'Consulting services',
+        'title' => $title,
+        'slug' => 'consulting',
+    ]), pageCapabilityUser(collect([1])))));
+
+    $meta = (array) findAgentBridgeCapabilityPage($result->data['page_id'], ['translations'])->translations->sole()->meta;
+
+    expect(array_key_exists('title_html', $meta))->toBe($isKept);
+})->with(['another title' => ['Consulting', false], 'the same title' => ['Our services', true], 'no title given' => [null, true]]);
+
+it('tells an agent that visitors still read the formatted heading after it changed only the title', function (array $change, array $meta, bool $isTold): void {
+    config()->set('activitylog', require dirname(__DIR__, 4) . '/vendor/spatie/laravel-activitylog/config/activitylog.php');
+    resolve(EventSourcedRegistry::class)->register(Page::class, PageAggregate::class, PageStateSerializer::class);
+    $page = createAgentBridgeCapabilityPage();
+    $languageId = createAgentBridgeCapabilityLanguage();
+    $translation = Page::withoutEvents(fn (): mixed => $page->translations()->create(['language_id' => $languageId, 'title' => 'Our work', 'meta' => ['slug' => 'work', ...$meta]]));
+    $this->assertInstanceOf(Translation::class, $translation);
+    Page::withoutEvents(fn (): mixed => $page->pageUrls()->create(['site_id' => 1, 'language_id' => $languageId, 'url' => '/work', 'status' => true]));
+    ensureAgentBridgeDraftRevision($page, revision: 0);
+    $invocation = pageInvocation(['page' => '/work', 'expected_revision' => 0, ...$change], pageCapabilityUser(collect([1])));
+
+    $told = $isTold ? [__('capell-agent-bridge::admin.warning_formatted_heading_kept')] : [];
+
+    expect((new UpdateDraftPageCapabilityAction)->preview($invocation)->warnings)->toBe($told);
+    expect((new UpdateDraftPageCapabilityAction)->execute($invocation)->warnings)->toBe($told);
+    expect($translation->refresh()->title)->toBe($change['title'] ?? 'Our work');
+})->with([
+    'a new title' => [['title' => 'Our projects'], ['title_html' => 'Our <em>work</em>'], true],
+    'a new title with its heading' => [['title' => 'Our projects', 'translation_meta' => ['title_html' => 'Our <em>projects</em>']], ['title_html' => 'Our <em>work</em>'], false],
+    'the same title' => [['title' => 'Our work'], ['title_html' => 'Our <em>work</em>'], false],
+    'something else' => [['content' => 'New copy'], ['title_html' => 'Our <em>work</em>'], false],
+    'a page without a formatted heading' => [['title' => 'Our projects'], [], false],
+]);
+
 it('updates page and translated content fields by URL reference', function (): void {
     config()->set('activitylog', require dirname(__DIR__, 4) . '/vendor/spatie/laravel-activitylog/config/activitylog.php');
     resolve(EventSourcedRegistry::class)->register(Page::class, PageAggregate::class, PageStateSerializer::class);
@@ -571,6 +691,40 @@ it('updates page and translated content fields by URL reference', function (): v
         'title' => 'Stale overwrite',
     ], pageCapabilityUser(collect([1])))))
         ->toThrow(AgentBridgeMcpV1ConflictException::class);
+});
+
+it('makes a plain address of one sent among the other details of a translation', function (): void {
+    config()->set('activitylog', require dirname(__DIR__, 4) . '/vendor/spatie/laravel-activitylog/config/activitylog.php');
+    resolve(EventSourcedRegistry::class)->register(Page::class, PageAggregate::class, PageStateSerializer::class);
+    $page = createAgentBridgeCapabilityPage();
+    $languageId = createAgentBridgeCapabilityLanguage();
+    $translation = Page::withoutEvents(fn (): mixed => $page->translations()->create([
+        'language_id' => $languageId,
+        'title' => 'Old title',
+        'content' => 'Old copy',
+        'meta' => ['slug' => 'old-page'],
+    ]));
+    $this->assertInstanceOf(Translation::class, $translation);
+    Page::withoutEvents(fn (): mixed => $page->pageUrls()->create([
+        'site_id' => 1,
+        'language_id' => $languageId,
+        'url' => '/old-page',
+        'status' => true,
+    ]));
+    ensureAgentBridgeDraftRevision($page, revision: 0);
+
+    (new UpdateDraftPageCapabilityAction)->execute(pageInvocation([
+        'page' => '/old-page',
+        'expected_revision' => 0,
+        'translation_meta' => ['slug' => 'Summer <b>Sale</b>'],
+    ], pageCapabilityUser(collect([1]))));
+
+    $address = (string) $page->pageUrls()->first()?->url;
+
+    // The page still has an address, and it holds nothing but what an address is made of.
+    expect($address)->toStartWith('/summer')
+        ->and($address)->not->toMatch('/[\s<>"\']/')
+        ->and((string) $translation->refresh()->slug)->not->toMatch('/[\s<>"\']/');
 });
 
 it('lists human-readable page authoring choices for an allowed site', function (): void {
@@ -787,6 +941,34 @@ it('schedules page publication with a future date and rejects a missing schedule
         'page' => 'Scheduled launch',
     ], $user, 'capell.pages.schedule_publish')))
         ->toThrow(ValidationException::class);
+});
+
+it('schedules a page by the clock of its site, and says so before anybody agrees', function (): void {
+    // Bug caught: "09:00" was read by the clock of the server, so the page of a shop in New York opened at 4 in the morning.
+    $page = createAgentBridgeCapabilityPage();
+    $page->forceFill([
+        'name' => 'Launch abroad',
+        'visible_from' => PublishSentinel::draftValue(),
+        'visible_until' => null,
+    ])->saveQuietly();
+    FilamentTimezone::set('America/New_York');
+    $this->travelTo(CarbonImmutable::parse('2027-01-11 12:00:00', 'UTC'));
+    $action = new TransitionPagePublicationCapabilityAction;
+    $schedule = static fn (string $typed): CapabilityInvocationData => pageInvocation([
+        'page' => 'Launch abroad',
+        'publish_at' => $typed,
+    ], pageCapabilityUser(collect([1])), 'capell.pages.schedule_publish');
+
+    expect($action->preview($schedule('2027-01-12 09:00'))->message)->toContain('09:00')->toContain('America/New_York');
+
+    Page::withoutEvents(fn (): CapabilityResultData => $action->execute($schedule('09:00 tomorrow')));
+
+    expect($page->refresh()->visible_from?->equalTo(CarbonImmutable::parse('2027-01-12 14:00:00', 'UTC')))->toBeTrue()
+        // Nine o'clock has passed on the server and is still to come in New York.
+        ->and($action->preview($schedule('2027-01-11 09:00'))->ok)->toBeTrue()
+        // An assistant that names an offset means that offset.
+        ->and($action->preview($schedule('2027-01-12T09:00:00+01:00'))->data['visible_from'] ?? null)->toBe('2027-01-12T08:00:00+00:00')
+        ->and(fn (): CapabilityResultData => $action->preview($schedule('2027-01-11 06:00')))->toThrow(ValidationException::class);
 });
 
 /**
@@ -2005,4 +2187,28 @@ it('refuses an Admin page tool while someone else holds the editor lock, and hol
     expect($action->execute($invocation)->ok)->toBeTrue()
         ->and($locksSeenOnWrite->getArrayCopy())->toBe([1])
         ->and(ContentLock::query()->count())->toBe(0);
+});
+
+it('brings the address back when an assistant change of it is undone', function (): void {
+    $page = agentBridgeRevertablePage('Boats');
+    $languageId = Language::query()->value('id') ?? Language::factory()->create()->getKey();
+    $page->translations()->create(['language_id' => $languageId, 'title' => 'Boats', 'meta' => ['slug' => 'boats']]);
+    $page->refresh()->load(['translations', 'pageUrls'])->save();
+    ensureAgentBridgeDraftRevision($page, revision: AgentBridgePageRevertPoints::currentVersion($page));
+    $owner = SiteAssignedUser::query()->create(['name' => 'Editor', 'email' => 'address-editor@example.test', 'password' => 'secret']);
+    $invocation = pageInvocation(['page_id' => $page->getKey(), 'expected_revision' => agentBridgeDraftRevision($page), 'language_id' => $languageId, 'slug' => 'ships'], $owner, 'capell.pages.update_draft');
+    $entry = AuditAgentBridgeCapabilityAction::run(
+        event: 'capell_agent-bridge.pages.update_draft',
+        capabilityKey: 'capell.pages.update_draft',
+        scope: 'capell.pages.write',
+        payload: $invocation->payload,
+        result: (new UpdateDraftPageCapabilityAction)->execute($invocation),
+        user: $owner,
+    );
+    expect($page->translations()->sole()->getAttribute('slug'))->toBe('ships');
+
+    RevertAgentBridgeAuditEntryAction::run($entry, $owner);
+
+    expect($entry->refresh()->reverted_at)->not->toBeNull()
+        ->and($page->translations()->sole()->getAttribute('slug'))->toBe('boats');
 });

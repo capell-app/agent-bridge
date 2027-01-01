@@ -208,6 +208,21 @@ it('projects page content as portable text without authoring or implementation m
         ->and($encoded)->not->toContain('data-capell')->not->toContain('wire:key')->not->toContain('selector')->not->toContain('/admin/')->not->toContain('signature')->not->toContain('Capell\\Admin')->not->toContain('capell-app/core');
 });
 
+it('tells a connected assistant the public addresses of a page but no admin address', function (): void {
+    $projected = (new AgentBridgeMcpV1Policy)->projectOutput(mcpV1Capability('capell.pages.inspect'), [
+        'mode' => 'executed',
+        'capability' => 'capell.pages.inspect',
+        'result' => ['ok' => true, 'message' => 'Page found.', 'data' => ['page' => [
+            'id' => 1,
+            'name' => 'About',
+            'urls' => ['/', '/about', 'https://example.test/about', '/admin/pages/1', '//other.test/about', '/about?signature=secret'],
+        ]]],
+    ]);
+
+    expect(mcpV1NestedValue($projected, ['result', 'data', 'page', 'urls']))
+        ->toBe(['/', '/about', 'https://example.test/about']);
+});
+
 it('rejects counterfeit risk confirmation preview and schema metadata', function (): void {
     $original = mcpV1Capability('capell.sites.search');
     $policy = new AgentBridgeMcpV1Policy;

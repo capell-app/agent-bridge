@@ -8,7 +8,9 @@ use BackedEnum;
 use Capell\AgentBridge\Actions\ApproveAgentBridgeConfirmationAction;
 use Capell\AgentBridge\Actions\DeclineAgentBridgeConfirmationAction;
 use Capell\AgentBridge\Models\CapellAgentBridgeConfirmation;
+use Capell\AgentBridge\Support\AgentBridgeTokenManagementAccess;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -33,6 +35,14 @@ final class AgentBridgeConfirmationsRelationManager extends RelationManager
     protected static string $relationship = 'agentBridgeConfirmations';
 
     protected static bool $shouldSkipAuthorization = true;
+
+    /** Everybody may see what their own assistant asked to confirm. Somebody else's needs the permission for it. */
+    #[Override]
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return AgentBridgeTokenManagementAccess::mayViewHistory(Filament::auth()->user() ?? auth()->user(), $ownerRecord)
+            && parent::canViewForRecord($ownerRecord, $pageClass);
+    }
 
     #[Override]
     public static function getTitle(Model $ownerRecord, string $pageClass): string
@@ -122,11 +132,11 @@ final class AgentBridgeConfirmationsRelationManager extends RelationManager
                             ->label(__('capell-agent-bridge::admin.capability')),
                         TextEntry::make('preview_summary')
                             ->label(__('capell-agent-bridge::admin.confirmation_preview'))
-                            ->state(fn (CapellAgentBridgeConfirmation $record): string => self::json($record->preview))
+                            ->state(fn (CapellAgentBridgeConfirmation $record): string => $this->json($record->preview))
                             ->fontFamily(FontFamily::Mono),
                         TextEntry::make('payload_summary')
                             ->label(__('capell-agent-bridge::admin.confirmation_payload'))
-                            ->state(fn (CapellAgentBridgeConfirmation $record): string => self::json($record->payload))
+                            ->state(fn (CapellAgentBridgeConfirmation $record): string => $this->json($record->payload))
                             ->fontFamily(FontFamily::Mono),
                     ])
                     ->visible(fn (CapellAgentBridgeConfirmation $record): bool => $this->actorCanApprove($record))
@@ -184,12 +194,6 @@ final class AgentBridgeConfirmationsRelationManager extends RelationManager
         };
     }
 
-    /** @param array<array-key, mixed> $value */
-    private static function json(array $value): string
-    {
-        return (string) json_encode(self::shortenLongStrings($value), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
-    }
-
     /**
      * Uploaded file contents and similar long values are shown by their length, so the
      * modal stays readable; the approval itself is bound to the full payload hash.
@@ -203,11 +207,17 @@ final class AgentBridgeConfirmationsRelationManager extends RelationManager
             if (is_array($item)) {
                 $value[$key] = self::shortenLongStrings($item);
             } elseif (is_string($item) && mb_strlen($item) > self::DISPLAY_STRING_LIMIT) {
-                $value[$key] = mb_substr($item, 0, self::DISPLAY_STRING_LIMIT) . (string) __('capell-agent-bridge::admin.confirmation_value_shortened', ['characters' => mb_strlen($item)]);
+                $value[$key] = mb_substr($item, 0, self::DISPLAY_STRING_LIMIT) . __('capell-agent-bridge::admin.confirmation_value_shortened', ['characters' => mb_strlen($item)]);
             }
         }
 
         return $value;
+    }
+
+    /** @param array<array-key, mixed> $value */
+    private function json(array $value): string
+    {
+        return (string) json_encode(self::shortenLongStrings($value), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
     }
 
     private function actorCanApprove(CapellAgentBridgeConfirmation $record): bool

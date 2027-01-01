@@ -21,7 +21,7 @@
 
                 this.voiceError = ''
                 this.recognition = new Recognition()
-                this.recognition.lang = document.documentElement.lang || 'en-GB'
+                this.recognition.lang = 'en-GB'
                 this.recognition.interimResults = false
                 this.recognition.continuous = false
                 this.recognition.onstart = () => { this.listening = true }
@@ -217,6 +217,12 @@
                             </button>
                         @endforeach
                     </div>
+
+                    @unless (str_starts_with(app()->getLocale(), 'en'))
+                        <p class="text-xs leading-5 text-gray-500 dark:text-gray-400">
+                            {{ __('capell-agent-bridge::admin.command_language_note') }}
+                        </p>
+                    @endunless
 
                     <div class="flex flex-wrap gap-3">
                         <x-filament::button

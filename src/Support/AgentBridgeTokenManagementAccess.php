@@ -21,6 +21,9 @@ final class AgentBridgeTokenManagementAccess
 {
     public const string MANAGE_PERMISSION = 'agent-bridge.manage-tokens';
 
+    /** Needed to read what somebody else's assistant did. */
+    public const string VIEW_HISTORY_PERMISSION = 'agent-bridge.view-audit';
+
     public static function allows(?Authenticatable $actor, Model $owner): bool
     {
         if (! $actor instanceof Authenticatable) {
@@ -34,6 +37,13 @@ final class AgentBridgeTokenManagementAccess
         return $actor instanceof Authorizable
             && CapellAbility::allowsFor($actor, self::MANAGE_PERMISSION)
             && Gate::forUser($actor)->allows('update', $owner);
+    }
+
+    public static function mayViewHistory(?Authenticatable $actor, Model $owner): bool
+    {
+        return $actor instanceof Authenticatable
+            && (self::isOwner($actor, $owner)
+                || ($actor instanceof Authorizable && CapellAbility::allowsFor($actor, self::VIEW_HISTORY_PERMISSION)));
     }
 
     public static function authorize(?Authenticatable $actor, Model $owner): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\AgentBridge\Actions;
 
 use Capell\AgentBridge\Models\CapellAgentBridgeConfirmation;
+use Capell\AgentBridge\Models\CapellAgentBridgeSavedPrompt;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -14,7 +15,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
 /**
  * Removes the personal data Agent Bridge holds about a staff member. Their tokens
  * stop working and lose the address they were created from, their pending
- * confirmations are deleted, and the audit entries their tokens wrote keep the event
+ * confirmations and saved prompts are deleted, and the audit entries their tokens wrote keep the event
  * but lose the browser and address fingerprint, so the trail of what changed stays
  * intact without identifying the person's device.
  *
@@ -37,6 +38,11 @@ final class EraseAgentBridgePrivacyDataAction
             $tokenIds = (clone $tokens)->pluck('id');
 
             $affected = self::count(CapellAgentBridgeConfirmation::query()->whereIn('agent_bridge_token_id', $tokenIds)->delete());
+
+            $affected += self::count(CapellAgentBridgeSavedPrompt::query()
+                ->where('user_type', $subject->getMorphClass())
+                ->where('user_id', $subject->getKey())
+                ->delete());
 
             $affected += self::count(CapellAgentBridgeAuditEntryQuery::forSubject($subject)
                 ->where(static function ($query): void {

@@ -16,6 +16,7 @@ use Capell\Core\EventSourcing\Exceptions\EventSourcingException;
 use Capell\Core\EventSourcing\Rollback\Actions\BuildRollbackPreviewAction;
 use Capell\Core\EventSourcing\Rollback\RollbackChangeType;
 use Capell\Core\EventSourcing\Rollback\RollbackIssueData;
+use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -43,6 +44,15 @@ final class PreviewPageRollbackCapabilityAction implements CapellAgentBridgeCapa
         'version_without_addresses',
         'version_property_values_stay',
     ];
+
+    /** Names the way to History with the words the page editor itself shows. */
+    public static function historyMessage(string $key): string
+    {
+        return (string) __('capell-agent-bridge::admin.' . $key, [
+            'panel' => (string) __('capell-admin::publish_panel.title'),
+            'history' => (string) __('capell-admin::event-sourcing.version_history'),
+        ]);
+    }
 
     public function preview(CapabilityInvocationData $invocation): CapabilityResultData
     {
@@ -83,7 +93,7 @@ final class PreviewPageRollbackCapabilityAction implements CapellAgentBridgeCapa
         }
 
         // The earlier version must keep the page on a site the person and the token can reach.
-        AgentBridgePageAccess::authorizeRollbackTarget($invocation->user, $preview->targetState);
+        AgentBridgePageAccess::authorizeRollbackTarget($invocation->user, resolve(RollbackService::class)->targetStateAt((string) $page->uuid, $payload->to_version));
 
         $blocked = $preview->isBlocked();
         $visible = AgentBridgePageVisibleState::for($page);
@@ -166,10 +176,10 @@ final class PreviewPageRollbackCapabilityAction implements CapellAgentBridgeCapa
 
                 return in_array($url, $publicUrls, true)
                     ? ['code' => $issue->code, 'message' => $issue->message, 'path' => $issue->path]
-                    : ['code' => $issue->code, 'message' => (string) __('capell-agent-bridge::admin.page_rollback_issue_url_conflict'), 'path' => null];
+                    : ['code' => $issue->code, 'message' => self::historyMessage('page_rollback_issue_url_conflict'), 'path' => null];
             }
 
-            return ['code' => $issue->code, 'message' => (string) __('capell-agent-bridge::admin.page_rollback_issue_other'), 'path' => null];
+            return ['code' => $issue->code, 'message' => self::historyMessage('page_rollback_issue_other'), 'path' => null];
         }, $issues);
     }
 }

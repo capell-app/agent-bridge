@@ -7,6 +7,7 @@ namespace Capell\AgentBridge\Http\Middleware;
 use Capell\AgentBridge\Actions\RecordAgentBridgeTokenUseAction;
 use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
+use Capell\AgentBridge\Support\AgentBridgeOwnerSignIn;
 use Capell\AgentBridge\Support\AgentBridgeValue;
 use Closure;
 use Illuminate\Http\Request;
@@ -35,10 +36,20 @@ final class AuthenticateCapellAgentBridgeToken
             return $this->unauthorized(__('capell-agent-bridge::messages.auth.invalid_bearer_token'));
         }
 
+        AgentBridgeOwnerSignIn::nameSignInRoles();
         $user = $token->user;
 
         if ($user === null) {
             return $this->unauthorized(__('capell-agent-bridge::messages.auth.unlinked_user'));
+        }
+
+        // A key acts as its owner, so it stops when the owner may no longer sign in to the admin.
+        $mayStillSignIn = AgentBridgeOwnerSignIn::allowed($user);
+
+        if ($mayStillSignIn !== true) {
+            return $this->unauthorized($mayStillSignIn === null
+                ? __('capell-agent-bridge::messages.auth.owner_sign_in_unknown')
+                : __('capell-agent-bridge::messages.auth.owner_cannot_sign_in'));
         }
 
         $guard = AgentBridgeValue::string(config('capell-agent-bridge.site_auth_guard', 'web'), 'Site auth guard');

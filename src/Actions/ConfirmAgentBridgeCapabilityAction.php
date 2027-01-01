@@ -8,6 +8,8 @@ use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
 use Capell\AgentBridge\Data\CapabilityInvocationData;
 use Capell\AgentBridge\Data\CapabilityResultData;
 use Capell\AgentBridge\Exceptions\AgentBridgeConfirmationAwaitingApprovalException;
+use Capell\AgentBridge\Exceptions\AgentBridgeMcpV1ConflictException;
+use Capell\AgentBridge\Exceptions\AgentBridgeMcpV1ContentLockedException;
 use Capell\AgentBridge\Models\CapellAgentBridgeConfirmation;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
 use Capell\AgentBridge\Support\AgentBridgeCapabilityPolicy;
@@ -19,8 +21,10 @@ use Capell\AgentBridge\Support\AgentBridgeValue;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use Throwable;
 
 /**
  * @method static array<string, mixed> run(string $confirmationToken, array<string, mixed> $payload, ?AuthenticatedAgentBridgeClientData $client = null, ?CapellAgentBridgeToken $token = null, ?Authenticatable $user = null)
@@ -116,10 +120,38 @@ final class ConfirmAgentBridgeCapabilityAction
         throw_if($claimed !== 1, AuthorizationException::class, 'The Agent Bridge confirmation token is invalid or expired.');
 
         $action = resolve($capability->actionClass);
-        $result = AgentBridgeTokenSiteRestriction::within(
-            $token,
-            static fn (): CapabilityResultData => $action->execute(new CapabilityInvocationData($capability, $payload, $client, $user)),
-        );
+
+        try {
+            $result = AgentBridgeTokenSiteRestriction::within(
+                $token,
+                static fn (): CapabilityResultData => $action->execute(new CapabilityInvocationData($capability, $payload, $client, $user)),
+            );
+        } catch (Throwable $throwable) {
+            // A refusal saves nothing, so the approval stays good until it expires.
+            if ($throwable instanceof AgentBridgeMcpV1ContentLockedException
+                || $throwable instanceof AgentBridgeMcpV1ConflictException
+                || $throwable instanceof ValidationException) {
+                CapellAgentBridgeConfirmation::query()
+                    ->whereKey($confirmation->getKey())
+                    ->update(['used_at' => null]);
+            }
+
+            AuditAgentBridgeCapabilityAction::run(
+                event: 'capell_agent-bridge.capability.failed',
+                capabilityKey: $capability->key,
+                scope: $capability->scope,
+                payload: $payload,
+                result: new CapabilityResultData(
+                    ok: false,
+                    message: AgentBridgeValue::string(__('capell-agent-bridge::messages.confirmation.failed'), 'Agent Bridge failed change message'),
+                    data: ['error' => class_basename($throwable)],
+                ),
+                token: $token,
+                user: $user,
+            );
+
+            throw $throwable;
+        }
 
         AuditAgentBridgeCapabilityAction::run(
             event: $capability->auditEvent ?? 'capell_agent-bridge.capability.confirmed',

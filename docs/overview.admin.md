@@ -16,7 +16,7 @@ The same screen can build and save a reusable, structured prompt for an external
 
 ## Manage an agent token
 
-Edit the user who owns the integration and use the **Tokens** relation. Create a token with only the scopes it needs and an expiry date. Every token expires: the date defaults to 90 days ahead and cannot be more than 365 days ahead. Your developer can change both limits with the `token_default_lifetime_days` and `token_maximum_lifetime_days` settings. Copy the token when it is shown: Capell displays the plain token only once at creation or rotation.
+Edit the user who owns the integration and use the **Tokens** relation. Create a token with only the scopes it needs and an expiry date. The list offers only scopes that open something to an assistant; publishing, installing packages and clearing the cache are never open to one. Every token expires: the date defaults to 90 days ahead and cannot be more than 365 days ahead. Your developer can change both limits with the `token_default_lifetime_days` and `token_maximum_lifetime_days` settings. Copy the token when it is shown: Capell displays the plain token only once at creation or rotation.
 
 You can also limit a token further when you create it:
 
@@ -26,7 +26,7 @@ You can also limit a token further when you create it:
 
 The **Limits** column on the tokens table shows which of these a token has. Capell checks the token as stored on every request, so narrowing the limits of a token also applies to previews it has already made.
 
-You can filter tokens by lifecycle status, rotate a usable token, or revoke it. Rotating and revoking require confirmation. The same user record also shows their Agent Bridge confirmations and audit entries, including the capability, scope, event, and dates.
+You can filter tokens by lifecycle status, rotate a usable token, or revoke it. Rotating and revoking require confirmation. The same user record also shows their Agent Bridge confirmations and audit entries, including the capability, scope, event, and dates. Making, rotating and revoking a token each leave an entry that names who did it.
 
 ## Approve a change from a connected assistant
 
@@ -45,10 +45,16 @@ The audit entries on a user page list what their tokens did. When an entry recor
 - Undo is refused once anyone has changed the page since, added a page under a new draft or has a copy of that draft in a workspace, so it never removes later work. Use the page history in the editor for those.
 - Each change can be undone once. The entry then shows when it was undone, and a new entry records who did it.
 - Uploads and other changes cannot be undone from here.
+- A change that you approved and that then failed is in the list too. If Capell refused it because somebody has the page open, or because it was changed in the meantime, your approval stays good until it expires.
+
+## Write commands in the command centre
+
+Commands are written and spoken in English, whatever language the admin uses, for example "Open the About page". Write the names of pages, sites and packages as they are.
 
 ## Settings and safeguards
 
-- Agent Bridge activity, tokens, confirmations and audit entries appear on every supported user record.
+- Agent Bridge activity and tokens appear on every supported user record.
+- Everybody can read the confirmations and audit entries on their own user page. Reading somebody else's needs the `agent-bridge.view-audit` permission.
 - Capabilities are limited to the current user's permissions. Do not create broad-scope tokens for routine work.
 - Treat the command centre and token management as integration-administrator work. Review previews carefully, and revoke a token immediately if you no longer trust the connected client.
 - Audit entries are retained for 90 days by default, then pruned daily. Your developer can change the retention setting; the `capell:agent-bridge-prune-audit` command also accepts a manual `--days` override.

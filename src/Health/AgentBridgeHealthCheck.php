@@ -21,6 +21,24 @@ use Throwable;
 
 final class AgentBridgeHealthCheck implements ChecksExtensionHealth
 {
+    /** The columns every request with an agent key reads. */
+    private const array TOKEN_COLUMNS = [
+        'name',
+        'token_hash',
+        'user_type',
+        'user_id',
+        'scopes',
+        'site_ids',
+        'capability_keys',
+        'requests_per_minute',
+        'is_enabled',
+        'revoked_at',
+        'rotated_at',
+        'created_from_ip',
+        'last_used_at',
+        'expires_at',
+    ];
+
     public static function compatibleCapellApiVersion(): string
     {
         return '^1.0';
@@ -74,13 +92,22 @@ final class AgentBridgeHealthCheck implements ChecksExtensionHealth
             $problems[] = 'request rate limits are off (set CAPELL_AGENT_BRIDGE_RATE_LIMIT_ENABLED=true)';
         }
 
+        $activeTokens = null;
+        $tokenProblem = null;
+
         try {
+            // Before the query: SQLite reads the name of a missing column as text and answers without an error.
+            $tokenProblem = self::tokenTableProblem();
             $activeTokens = CapellAgentBridgeToken::query()
                 ->withLifecycleStatus(AgentBridgeTokenLifecycleStatus::Active)
                 ->count();
-        } catch (Throwable) {
-            $activeTokens = null;
-            $problems[] = 'agent keys cannot be read (run the Agent Bridge migrations)';
+        } catch (Throwable $throwable) {
+            report($throwable);
+            $tokenProblem ??= 'the error is in the application log';
+        }
+
+        if ($tokenProblem !== null) {
+            $problems[] = sprintf('agent keys cannot be read (%s)', $tokenProblem);
         }
 
         if ($problems !== []) {
@@ -98,6 +125,30 @@ final class AgentBridgeHealthCheck implements ChecksExtensionHealth
             passed: true,
             message: sprintf('The site MCP route /%s is registered with rate limits on; %d active agent key(s).', trim(is_string($siteRoute) ? $siteRoute : '', '/'), $activeTokens),
             id: $id,
+        );
+    }
+
+    /** The missing table or columns. The message never repeats a database error, which can hold host and user names. */
+    private static function tokenTableProblem(): ?string
+    {
+        $token = new CapellAgentBridgeToken;
+        $schema = $token->getConnection()->getSchemaBuilder();
+        $table = $token->getTable();
+
+        if (! $schema->hasTable($table)) {
+            return sprintf('the table %s is missing; run the Agent Bridge migrations', $table);
+        }
+
+        $missingColumns = array_diff(self::TOKEN_COLUMNS, $schema->getColumnListing($table));
+
+        if ($missingColumns === []) {
+            return null;
+        }
+
+        return sprintf(
+            'the table %s has no %s; run the Agent Bridge migrations, and if they have run, compare your copies in database/migrations with the ones in the package',
+            $table,
+            implode(', ', $missingColumns),
         );
     }
 
@@ -123,6 +174,7 @@ final class AgentBridgeHealthCheck implements ChecksExtensionHealth
             TableName::resolve('capell_agent_bridge_confirmations'),
             TableName::resolve('capell_agent_bridge_audit_entries'),
             TableName::resolve('capell_agent_bridge_saved_prompts'),
+            TableName::resolve('capell_agent_bridge_media_uploads'),
         ];
 
         try {

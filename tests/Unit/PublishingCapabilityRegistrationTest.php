@@ -6,7 +6,6 @@ use Capell\AgentBridge\Capabilities\PublishingAgentBridgeCapabilityProvider;
 use Capell\AgentBridge\Data\CapabilityData;
 use Capell\AgentBridge\Enums\CapabilityRiskEnum;
 use Capell\AgentBridge\Enums\CapabilityServerEnum;
-use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeTokensRelationManager;
 use Capell\AgentBridge\Support\AdminTools\AdminAgentToolCapabilities;
 use Capell\AgentBridge\Support\AgentBridgeMcpV1Policy;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
@@ -68,11 +67,4 @@ it('keeps every publishing capability scoped, site-only and behind preview confi
             ->and(trim($capability->scope))->not->toBe('')
             ->and($policy->allows($key))->toBeFalse();
     }
-});
-
-it('offers a token scope for every publishing capability, so none needs an all-scopes token', function (): void {
-    $registry = new CapellAgentBridgeCapabilityRegistry;
-    new PublishingAgentBridgeCapabilityProvider()->registerCapabilities($registry);
-
-    expect($registry->all()->pluck('scope')->unique()->diff(array_keys(AgentBridgeTokensRelationManager::scopeOptions()))->values()->all())->toBe([]);
 });

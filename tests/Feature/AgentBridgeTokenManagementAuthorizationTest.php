@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\AgentBridge\Actions\CreateAgentBridgeTokenAction;
+use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeAuditEntriesRelationManager;
+use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeConfirmationsRelationManager;
 use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeTokensRelationManager;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
 use Capell\AgentBridge\Support\AgentBridgeTokenManagementAccess;
@@ -62,7 +64,7 @@ it('refuses to mint a token for another user from their user page', function ():
     expect(CapellAgentBridgeToken::query()->count())->toBe(0);
 });
 
-it('refuses to rotate or revoke another user\'s token', function (string $action): void {
+it("refuses to rotate or revoke another user's token", function (string $action): void {
     $owner = tokenManagementUser('owner@example.test');
     $token = CreateAgentBridgeTokenAction::run($owner, 'Owner client', ['capell.pages.read'])['token'];
     $before = $token->fresh()?->getRawOriginal();
@@ -127,4 +129,36 @@ it('refuses token management inside the action even when the button is reached',
         ->and(AgentBridgeTokenManagementAccess::allows(null, $owner))->toBeFalse()
         ->and(AgentBridgeTokenManagementAccess::allows($owner, $owner))->toBeTrue()
         ->and(fn () => AgentBridgeTokenManagementAccess::authorize($intruder, $owner))->toThrow(AuthorizationException::class);
+});
+
+it('shows the history of somebody else only with the permission for it, and the own one always', function (string $list): void {
+    $owner = tokenManagementUser('history-owner@example.test');
+    $reader = tokenManagementUser('history-reader@example.test');
+    $editor = tokenManagementUser('history-editor@example.test');
+    grantTokenManagementAbilities($reader, $owner, [AgentBridgeTokenManagementAccess::VIEW_HISTORY_PERMISSION]);
+    grantTokenManagementAbilities($editor, $owner, ['update']);
+    $shown = function (User $actor) use ($list, $owner): bool {
+        $this->actingAs($actor);
+
+        return $list::canViewForRecord($owner, EditUser::class);
+    };
+
+    expect($shown($owner))->toBeTrue()
+        ->and($shown($reader))->toBeTrue()
+        ->and($shown($editor))->toBeFalse();
+})->with([
+    'what it did' => [AgentBridgeAuditEntriesRelationManager::class],
+    'what it asked to confirm' => [AgentBridgeConfirmationsRelationManager::class],
+]);
+
+it('names each permission of a key once, in words where there are any', function (): void {
+    $owner = tokenManagementUser('scope-names@example.test');
+    $this->actingAs($owner);
+    CreateAgentBridgeTokenAction::run($owner, 'Older client', ['capell.pages.read', 'capell.packages.install']);
+
+    $page = Livewire::test(AgentBridgeTokensRelationManager::class, ['ownerRecord' => $owner, 'pageClass' => EditUser::class])
+        ->assertSee(__('capell-agent-bridge::admin.scope_pages_read'))
+        ->assertDontSee('capell.pages.read');
+
+    expect(substr_count($page->html(), 'capell.packages.install'))->toBe(1);
 });

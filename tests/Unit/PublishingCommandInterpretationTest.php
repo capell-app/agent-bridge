@@ -46,6 +46,11 @@ it('turns publishing voice and text requests into exact capability plans', funct
         'capell.pages.schedule_unpublish',
         ['page' => 'Launch', 'unpublish_at' => '2026-09-01 09:00'],
     ],
+    'schedule a page to come offline' => [
+        'Schedule the Launch page to come offline at 18:00 next Friday.',
+        'capell.pages.schedule_unpublish',
+        ['page' => 'Launch', 'unpublish_at' => '18:00 next Friday'],
+    ],
     'revert a page to draft' => [
         'Revert the Launch page back to draft',
         'capell.pages.revert_to_draft',

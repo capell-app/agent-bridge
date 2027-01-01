@@ -51,6 +51,7 @@ final class UpdateDraftPageCapabilityAction implements CapellAgentBridgeCapabili
                     'expected_revision' => true,
                 ])),
             ],
+            warnings: $this->headingNotes($page, $payload, $input),
         );
     }
 
@@ -77,6 +78,8 @@ final class UpdateDraftPageCapabilityAction implements CapellAgentBridgeCapabili
             operation: 'agent-bridge-update',
         );
 
+        // Read before the change, while the old title still stands beside the heading.
+        $notes = $this->headingNotes($page, $payload, $input);
         $versionBefore = 0;
         // Bound by reference here, not inside an arrow function, which would copy $versionBefore.
         $write = function () use ($page, $payload, $input, $updates, $translationFields, $invocation, &$versionBefore): array {
@@ -100,10 +103,15 @@ final class UpdateDraftPageCapabilityAction implements CapellAgentBridgeCapabili
                 $translation = $page->translations()->firstOrNew([
                     'language_id' => $language->getKey(),
                 ]);
-                $meta = array_replace(
-                    (array) $translation->meta,
-                    (array) ($payload['translation_meta'] ?? []),
-                );
+                $given = (array) ($payload['translation_meta'] ?? []);
+                $stored = (array) $translation->meta;
+
+                // An address sent among the other details is made the same way as one sent in its own field.
+                if (array_key_exists('slug', $given) && $given['slug'] !== ($stored['slug'] ?? null)) {
+                    $given['slug'] = Str::slug(is_scalar($given['slug']) ? (string) $given['slug'] : '');
+                }
+
+                $meta = array_replace($stored, $given);
 
                 if (array_key_exists('slug', $payload)) {
                     $meta['slug'] = Str::slug($input->slug ?? '');
@@ -153,6 +161,7 @@ final class UpdateDraftPageCapabilityAction implements CapellAgentBridgeCapabili
                 'revision' => $this->currentRevision($page),
                 'updated' => $updated,
             ],
+            warnings: $notes,
             revertPoint: AgentBridgePageRevertPoints::afterUpdate($page, $versionBefore),
         );
     }
@@ -190,6 +199,31 @@ final class UpdateDraftPageCapabilityAction implements CapellAgentBridgeCapabili
         }
 
         return $payload;
+    }
+
+    /**
+     * Visitors read the formatted heading where a page has one. A new title alone does not change it, so whoever changes
+     * the title is told, and how to change the heading too.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return list<string>
+     */
+    private function headingNotes(Page $page, array $payload, UpdateDraftPageCapabilityInputData $input): array
+    {
+        $site = $page->site;
+
+        if (! array_key_exists('title', $payload) || $site === null || array_key_exists('title_html', (array) ($payload['translation_meta'] ?? []))) {
+            return [];
+        }
+
+        $language = resolve(AgentBridgeRecordResolver::class)->language($site, $input->language_id ?? $input->language);
+        $translation = $page->translations()->where('language_id', $language->getKey())->first();
+
+        return $translation instanceof Translation
+            && filled(((array) $translation->meta)['title_html'] ?? null)
+            && $translation->title !== $input->title
+                ? [(string) __('capell-agent-bridge::admin.warning_formatted_heading_kept')]
+                : [];
     }
 
     private function assertDraftRevision(Page $page, ?int $expectedRevision, bool $lock = false): int

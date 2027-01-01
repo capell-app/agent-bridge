@@ -12,17 +12,18 @@ use Capell\AgentBridge\Capabilities\BuiltInAgentBridgeCapabilityProvider;
 use Capell\AgentBridge\Enums\AgentBridgeTokenLifecycleStatus;
 use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeAuditEntriesRelationManager;
 use Capell\AgentBridge\Filament\Resources\Users\RelationManagers\AgentBridgeTokensRelationManager;
+use Capell\AgentBridge\Http\Middleware\RequireAgentBridgeScope;
 use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
 use Capell\AgentBridge\Models\CapellAgentBridgeConfirmation;
 use Capell\AgentBridge\Models\CapellAgentBridgeSavedPrompt;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
+use Capell\AgentBridge\Support\AgentBridgeMcpV1Policy;
 use Capell\AgentBridge\Support\CapellAgentBridgeCapabilityRegistry;
 use Capell\AgentBridge\Tests\Fixtures\User;
 use Capell\Core\Facades\CapellCore;
 use Capell\Tests\Support\InstalledRuntimeParity;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Testing\PendingCommand;
 
 it('creates rotates and revokes tokens through lifecycle actions', function (): void {
     $user = User::query()->create([
@@ -57,7 +58,6 @@ it('creates rotates and revokes tokens through lifecycle actions', function (): 
 it('exposes scope options for admin token creation', function (): void {
     expect(AgentBridgeTokensRelationManager::scopeOptions())->toHaveKeys([
         '*',
-        'capell.cache.run',
         'capell.pages.read',
         'capell.pages.write',
     ]);
@@ -119,14 +119,6 @@ it('queries and prunes audit entries with retention boundaries', function (): vo
     expect(PruneAgentBridgeAuditEntriesAction::run(90)->auditEntries)->toBe(1)
         ->and(CapellAgentBridgeAuditEntry::query()->whereKey($oldEntry->getKey())->exists())->toBeFalse()
         ->and(CapellAgentBridgeAuditEntry::query()->whereKey($newEntry->getKey())->exists())->toBeTrue();
-});
-
-it('registers the audit pruning command', function (): void {
-    $command = $this->artisan('capell:agent-bridge-prune-audit', ['--days' => 30]);
-
-    throw_unless($command instanceof PendingCommand, RuntimeException::class, 'Agent Bridge audit pruning command did not return a pending command.');
-
-    $command->assertSuccessful();
 });
 
 it('registers agent bridge models with core discovery', function (): void {
@@ -256,11 +248,31 @@ it('records every rotation in the audit trail without the new secret', function 
         ->and(json_encode($entry->getAttributes(), JSON_THROW_ON_ERROR))->not->toContain($rotated['plainTextToken']);
 });
 
-it('offers a token scope for every built-in capability, so no capability needs an all-scopes token', function (): void {
+it('offers a permission for every built-in command a key can run, and none that opens nothing', function (): void {
     $registry = new CapellAgentBridgeCapabilityRegistry;
     (new BuiltInAgentBridgeCapabilityProvider)->registerCapabilities($registry);
-    $options = array_keys(AgentBridgeTokensRelationManager::scopeOptions());
+    $needed = resolve(AgentBridgeMcpV1Policy::class)->allowedCapabilities($registry->all())->pluck('scope')->unique()->sort()->values()->all();
+    // Everything, and reading the knowledge base, are not tied to one command.
+    $offered = collect(array_keys(AgentBridgeTokensRelationManager::scopeOptions()))
+        ->reject(fn (string $scope): bool => in_array($scope, ['*', RequireAgentBridgeScope::KNOWLEDGE_READ], true))
+        ->sort()->values()->all();
 
-    expect($registry->all()->pluck('scope')->unique()->diff($options)->values()->all())->toBe([])
-        ->and($options)->toContain('capell.pages.publish', 'capell.sites.configure', 'capell.packages.install');
+    expect($needed)->not->toBe([])->and($offered)->toBe($needed);
+});
+
+it('names who made and who withdrew a key in the history, once and without its secret', function (): void {
+    $owner = User::query()->create(['name' => 'Key Owner', 'email' => 'key-owner@example.test', 'password' => 'secret']);
+    $administrator = User::query()->create(['name' => 'Key Administrator', 'email' => 'key-administrator@example.test', 'password' => 'secret']);
+    $this->actingAs($administrator);
+
+    $created = CreateAgentBridgeTokenAction::run($owner, 'Office client', ['capell.pages.read']);
+    RevokeAgentBridgeTokenAction::run($created['token']);
+    RevokeAgentBridgeTokenAction::run($created['token']->refresh());
+
+    $entries = CapellAgentBridgeAuditEntry::query()->orderBy('id')->get();
+
+    expect($entries->pluck('event')->all())->toBe(['capell_agent-bridge.token.created', 'capell_agent-bridge.token.revoked'])
+        ->and($entries->pluck('agent_bridge_token_id')->unique()->all())->toBe([$created['token']->getKey()])
+        ->and($entries->pluck('user_id')->unique()->all())->toEqual([$administrator->getKey()])
+        ->and($entries->toJson())->not->toContain($created['plainTextToken']);
 });

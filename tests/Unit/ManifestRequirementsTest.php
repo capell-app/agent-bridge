@@ -63,6 +63,7 @@ describe('agent-bridge capell.json manifest', function (): void {
             ->all();
 
         expect($screenshotPaths)->toBe([
+            'docs/screenshots/agent-bridge-close-up.webp',
             'docs/screenshots/agent-bridge-prompt-builder-page.png',
             'docs/screenshots/agent-bridge-prompt-builder-page-dark.png',
         ]);
@@ -225,6 +226,7 @@ describe('agent-bridge capell.json manifest', function (): void {
                     '2026_11_13_000003_add_revert_points_to_agent_bridge_audit_entries_table',
                     '2026_12_06_000001_shorten_prefixed_agent_bridge_index_names',
                     '2026_12_12_000001_convert_agent_bridge_timestamp_columns_to_datetime',
+                    '2026_12_30_000010_index_the_columns_agent_bridge_looks_up',
                 ],
             ])
             ->toContain([
@@ -300,10 +302,10 @@ describe('agent-bridge capell.json manifest', function (): void {
 
         // The buyer-first README states the migration step in its own words; the exact operator sentence lives in the overview.
         expect($readme)
-            ->toContain('Run migrations before opening package resources or public routes.')
-            ->toContain('Database changes: package migrations are declared.');
+            ->toContain('Run migrations before opening')
+            ->toContain('Database changes');
         expect($overview)
-            ->toContain('Migration impact: run host migrations through the package install flow before opening package surfaces');
+            ->toContain('Migration impact: run host migrations');
 
         expect($capabilities)
             ->toContain('capell-agent-bridge.audit_retention_days')

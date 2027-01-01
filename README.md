@@ -4,7 +4,7 @@
 
 Anyone on your team who uses Claude, Cursor or another AI assistant can let it search your pages and draft changes to them, though it cannot publish. Each person can be given a personal key that says what their assistant may do, and the assistant acts as that person.
 
-A connected assistant can create or update drafts and upload images of up to about 2 MB. Every change comes with a preview first. For drafts and uploads, you approve that exact preview from your user page in Capell admin, then the assistant confirms it within an hour by default. Saving a scratch draft, which visitors never see, needs only the assistant's confirmation, within 10 minutes by default. Agent Bridge has no AI of its own and works with an assistant you already use.
+A connected assistant can create or update drafts and upload images of up to about 2 MB. Every change comes with a preview first. For drafts and uploads, you approve that exact preview from your user page in Capell admin, then the assistant confirms it within an hour by default. Agent Bridge has no AI of its own and works with an assistant you already use.
 
 Administrators get a screen of their own where they type a request, check what it will do and confirm it. It recognises a fixed set of commands and uses no AI. Every key expires. By default a new key lasts 90 days and can't be set to last more than a year, though your developer can change both limits. Keys can be replaced or withdrawn sooner, and each one is kept in scrambled form. Administrators can read a record of every action afterwards, with secrets hidden.
 
@@ -32,19 +32,20 @@ Capability providers register typed operations through CapellAgentBridgeCapabili
 - Install the required Capell packages at the versions in `composer.json`: `capell-app/admin ^1.0.100`, `capell-app/core ^1.0.100`.
 - Run migrations before opening package resources or public routes.
 - Review middleware, throttling, signatures, and public-output safety in `routes/agent-bridge.php` before exposing routes.
-- Keep the host Laravel scheduler running so package-registered schedules can execute: `capell:agent-bridge-prune-audit (daily; manifest declared)`.
+- Keep the host Laravel scheduler running so package-registered schedules can execute: `capell:agent-bridge-prune-audit (daily; package registered)`.
 - Keep public Blade and cached HTML free of authoring markers, model IDs, permissions, signed editor URLs, and lazy database queries.
 
 ## Screens And Workflow
 
 ![Agent Bridge prompt builder page](docs/screenshots/agent-bridge-prompt-builder-page.png)
 
-![Token management or setup surface](docs/screenshots/token-management-or-setup-surface.png)
+![Close-up of the agent request box](docs/screenshots/agent-bridge-close-up.webp)
 
 - Agent Bridge prompt builder page (admin).
 - Token management or setup surface (admin).
 - Pending capability confirmations (admin).
 - Audit entry review (admin).
+- Close-up of the agent request box (admin).
 
 ## Install Impact
 
@@ -56,7 +57,7 @@ Capability providers register typed operations through CapellAgentBridgeCapabili
 - Database changes: package migrations are declared.
 - Config: `config/capell-agent-bridge.php`.
 - Settings: settings classes or settings migrations exist; verify the install flow registers them.
-- Queues or schedules: scheduled commands `capell:agent-bridge-prune-audit (daily; manifest declared)`.
+- Queues or schedules: scheduled commands `capell:agent-bridge-prune-audit (daily; package registered)`.
 - Cache tags: none declared.
 - Commands: `capell:agent-bridge-prune-audit`, `capell:agent:connect`.
 

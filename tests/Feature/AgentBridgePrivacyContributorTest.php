@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Capell\AgentBridge\Actions\BuildAgentBridgePrivacyExportAction;
 use Capell\AgentBridge\Actions\CreateAgentBridgeTokenAction;
 use Capell\AgentBridge\Actions\EraseAgentBridgePrivacyDataAction;
 use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
 use Capell\AgentBridge\Models\CapellAgentBridgeConfirmation;
+use Capell\AgentBridge\Models\CapellAgentBridgeSavedPrompt;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
 use Capell\AgentBridge\Providers\AgentBridgeServiceProvider;
 use Capell\AgentBridge\Tests\Fixtures\User;
@@ -23,6 +25,8 @@ function agentBridgePrivacyStaff(string $email): User
 function agentBridgePrivacyToken(User $user, string $address): CapellAgentBridgeToken
 {
     $token = CreateAgentBridgeTokenAction::run($user, 'Staff token', ['*'], createdFromIp: $address)['token'];
+    // Making the key leaves an entry too; these tests look at the one a request leaves.
+    CapellAgentBridgeAuditEntry::query()->where('event', 'capell_agent-bridge.token.created')->delete();
 
     CapellAgentBridgeAuditEntry::query()->forceCreate([
         'agent_bridge_token_id' => $token->getKey(),
@@ -36,7 +40,7 @@ function agentBridgePrivacyToken(User $user, string $address): CapellAgentBridge
     return $token;
 }
 
-it('exports and erases a staff member\'s token and audit data through Core\'s privacy registry', function (): void {
+it("exports and erases a staff member's token and audit data through Core's privacy registry", function (): void {
     CapellCore::forcePackageInstalled(AgentBridgeServiceProvider::$packageName);
     app()->instance(InstalledRuntimeLifecycle::class, new InstalledRuntimeLifecycle(app()));
     app()->forgetInstance(PrivacySubjectRegistry::class);
@@ -87,6 +91,27 @@ it('exports and erases a staff member\'s token and audit data through Core\'s pr
         ->and($otherToken->refresh()->is_enabled)->toBeTrue()
         ->and(CapellAgentBridgeAuditEntry::query()->where('agent_bridge_token_id', $otherToken->getKey())->firstOrFail()->user_agent)->toBe('Mozilla/5.0 test browser')
         ->and($registry->erase($subject, PrivacyErasureMode::Delete)->receipts[0]->affectedRecords)->toBe(0);
+});
+
+it("exports and erases the prompts a staff member saved, and nobody else's", function (): void {
+    $staff = agentBridgePrivacyStaff('privacy-prompts@example.test');
+    $other = agentBridgePrivacyStaff('privacy-other-prompts@example.test');
+
+    foreach ([$staff, $other] as $owner) {
+        CapellAgentBridgeSavedPrompt::query()->forceCreate([
+            'name' => 'Prompt of ' . $owner->email,
+            'user_type' => $owner->getMorphClass(),
+            'user_id' => $owner->getKey(),
+            'form_state' => [],
+            'prompt' => 'Write to Jo about the summer sale.',
+        ]);
+    }
+
+    $export = BuildAgentBridgePrivacyExportAction::run($staff);
+    EraseAgentBridgePrivacyDataAction::run($staff);
+
+    expect(collect($export['saved_prompts'] ?? [])->pluck('prompt')->all())->toBe(['Write to Jo about the summer sale.'])
+        ->and(CapellAgentBridgeSavedPrompt::query()->pluck('name')->all())->toBe(['Prompt of privacy-other-prompts@example.test']);
 });
 
 it('erases nothing the second time', function (): void {

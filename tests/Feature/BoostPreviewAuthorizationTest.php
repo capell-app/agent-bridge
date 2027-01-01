@@ -59,7 +59,9 @@ it('previews a policy-protected capability for a user the ability allows', funct
 
     $response = (new PreviewBoostCapabilityTool)->handle(boostPreviewRequest(), boostPreviewRegistry(CapabilityRiskEnum::High, 'boost fake ability'));
 
-    expect($response)->not->toBeNull();
+    expect($response->getStructuredContent())->toMatchArray(['mode' => 'preview', 'capability' => 'capell.fake.boost'])
+        ->and(data_get($response->getStructuredContent(), 'preview.ok'))->toBeTrue()
+        ->and(data_get($response->getStructuredContent(), 'preview.data.payload'))->toBe(['name' => 'Example']);
 });
 
 it('refuses a Boost preview of a mutating capability that names no ability', function (): void {

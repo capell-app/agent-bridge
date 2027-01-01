@@ -6,6 +6,7 @@ namespace Capell\AgentBridge\Actions\Pages;
 
 use Capell\Admin\Actions\Publishing\BuildPublishReadinessAction;
 use Capell\Admin\Data\Publishing\PublishReadinessData;
+use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\AgentBridge\Contracts\CapellAgentBridgeCapabilityAction;
 use Capell\AgentBridge\Data\Capabilities\TransitionPagePublicationCapabilityInputData;
 use Capell\AgentBridge\Data\CapabilityInvocationData;
@@ -13,6 +14,7 @@ use Capell\AgentBridge\Data\CapabilityResultData;
 use Capell\AgentBridge\Support\AgentBridgeContentLock;
 use Capell\AgentBridge\Support\AgentBridgePolicyAuthorizer;
 use Capell\AgentBridge\Support\AgentBridgeRecordResolver;
+use Capell\AgentBridge\Support\AgentBridgeTypedMoment;
 use Capell\AgentBridge\Support\AgentBridgeValue;
 use Capell\Core\Actions\Publishing\EvaluatePublicationTransitionAction;
 use Capell\Core\Actions\Publishing\TransitionPublicationAction;
@@ -22,6 +24,7 @@ use Capell\Core\Enums\Publishing\PublicationTransition;
 use Capell\Core\Enums\Publishing\PublicationTransitionOutcome;
 use Capell\Core\Models\Page;
 use Carbon\CarbonImmutable;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 final class TransitionPagePublicationCapabilityAction implements CapellAgentBridgeCapabilityAction
@@ -34,9 +37,9 @@ final class TransitionPagePublicationCapabilityAction implements CapellAgentBrid
 
         return new CapabilityResultData(
             ok: $this->isSuccessful($result),
-            message: (string) __('capell-agent-bridge::admin.result_page_publication_preview', [
+            message: $this->withMoment($page, $request, (string) __('capell-agent-bridge::admin.result_page_publication_preview', [
                 'transition' => $request->transition->value,
-            ]),
+            ])),
             data: $this->resultPayload($page, $result, $request),
             warnings: $this->readinessWarnings($page, $request->transition),
         );
@@ -49,10 +52,10 @@ final class TransitionPagePublicationCapabilityAction implements CapellAgentBrid
 
         return new CapabilityResultData(
             ok: $this->isSuccessful($result),
-            message: (string) __('capell-agent-bridge::admin.result_page_publication_executed', [
+            message: $this->withMoment($page, $request, (string) __('capell-agent-bridge::admin.result_page_publication_executed', [
                 'transition' => $request->transition->value,
                 'outcome' => $result->outcome->value,
-            ]),
+            ])),
             data: $this->resultPayload($page->fresh() ?? $page, $result, $request),
             warnings: $this->readinessWarnings($page, $request->transition),
         );
@@ -67,8 +70,8 @@ final class TransitionPagePublicationCapabilityAction implements CapellAgentBrid
             'page_id' => ['required_without:page', 'integer'],
             'site' => ['sometimes', 'nullable'],
             'site_id' => ['sometimes', 'nullable', 'integer'],
-            'publish_at' => [$transition === PublicationTransition::SchedulePublish ? 'required' : 'prohibited', 'date', 'after:now'],
-            'unpublish_at' => [$transition === PublicationTransition::ScheduleUnpublish ? 'required' : 'prohibited', 'date', 'after:now'],
+            'publish_at' => [$transition === PublicationTransition::SchedulePublish ? 'required' : 'prohibited', 'string'],
+            'unpublish_at' => [$transition === PublicationTransition::ScheduleUnpublish ? 'required' : 'prohibited', 'string'],
         ];
         validator($invocation->payload, $rules)->validate();
         $payload = TransitionPagePublicationCapabilityInputData::fromPayload($invocation->payload);
@@ -80,8 +83,8 @@ final class TransitionPagePublicationCapabilityAction implements CapellAgentBrid
         );
         $actor = resolve(AgentBridgePolicyAuthorizer::class)->authorize($invocation->user, 'update', $page);
         $requestedTime = match ($transition) {
-            PublicationTransition::SchedulePublish => CarbonImmutable::parse($payload->publish_at),
-            PublicationTransition::ScheduleUnpublish => CarbonImmutable::parse($payload->unpublish_at),
+            PublicationTransition::SchedulePublish => $this->moment($page, 'publish_at', (string) $payload->publish_at),
+            PublicationTransition::ScheduleUnpublish => $this->moment($page, 'unpublish_at', (string) $payload->unpublish_at),
             default => null,
         };
 
@@ -92,6 +95,29 @@ final class TransitionPagePublicationCapabilityAction implements CapellAgentBrid
             now: CarbonImmutable::now(),
             requestedTime: $requestedTime,
         )];
+    }
+
+    /**
+     * A time without a zone of its own is meant in the zone of the page's site, as in the page editor.
+     * Dates are stored in the application's zone, and saving one does not convert it.
+     */
+    private function moment(Page $page, string $field, string $typed): CarbonImmutable
+    {
+        $moment = AgentBridgeTypedMoment::read($typed, ScheduleTime::zoneFor($page))?->setTimezone(config()->string('app.timezone'));
+        throw_unless($moment instanceof CarbonImmutable, ValidationException::withMessages([
+            $field => (string) __('validation.date', ['attribute' => str_replace('_', ' ', $field)]),
+        ]));
+        validator([$field => $moment->toIso8601String()], [$field => ['after:now']])->validate();
+
+        return $moment;
+    }
+
+    /** The preview is what somebody agrees to, so it says the day, the time and the zone. */
+    private function withMoment(Page $page, PublicationTransitionRequestData $request, string $message): string
+    {
+        return $request->requestedTime instanceof CarbonImmutable
+            ? $message . ' ' . ScheduleTime::confirm($request->requestedTime, ScheduleTime::zoneFor($page))
+            : $message;
     }
 
     private function transition(string $capabilityKey): PublicationTransition
@@ -158,24 +184,18 @@ final class TransitionPagePublicationCapabilityAction implements CapellAgentBrid
 
     private function evaluateTransition(PublicationTransitionRequestData $request): PublicationTransitionResultData
     {
-        $result = EvaluatePublicationTransitionAction::run($request);
-
-        return $result;
+        return EvaluatePublicationTransitionAction::run($request);
     }
 
     private function executeTransition(PublicationTransitionRequestData $request): PublicationTransitionResultData
     {
-        $result = TransitionPublicationAction::run($request);
-
-        return $result;
+        return TransitionPublicationAction::run($request);
     }
 
     private function publishReadiness(
         Page $page,
         ?PublicationTransitionRequestData $request = null,
     ): PublishReadinessData {
-        $readiness = BuildPublishReadinessAction::run($page, $request);
-
-        return $readiness;
+        return BuildPublishReadinessAction::run($page, $request);
     }
 }

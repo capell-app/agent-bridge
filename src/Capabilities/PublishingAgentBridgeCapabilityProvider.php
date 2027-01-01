@@ -151,7 +151,7 @@ final class PublishingAgentBridgeCapabilityProvider implements CapellAgentBridge
                 'suffix' => 'pages_schedule_unpublish',
                 'time_field' => 'unpublish_at',
                 'priority' => 60,
-                'expression' => '/^schedule\s+(?:the\s+)?(?<page>.+?)\s+page\s+(?:to\s+)?(?:unpublish|expire|go\s+offline)\s+(?:at|for|on)\s+(?<unpublish_at>.+)$/i',
+                'expression' => '/^schedule\s+(?:the\s+)?(?<page>.+?)\s+page\s+(?:to\s+)?(?:unpublish|expire|(?:go|come)\s+offline)\s+(?:at|for|on)\s+(?<unpublish_at>.+)$/i',
             ],
             [
                 'key' => 'capell.pages.unpublish',

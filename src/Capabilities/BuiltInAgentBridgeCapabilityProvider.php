@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\AgentBridge\Capabilities;
 
-use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\AgentBridge\Actions\Media\UploadMediaCapabilityAction;
 use Capell\AgentBridge\Actions\Packages\InspectPackageCapabilityAction;
 use Capell\AgentBridge\Actions\Packages\SearchPackagesCapabilityAction;
@@ -51,6 +50,9 @@ use Capell\Core\Models\Site;
 
 final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCapabilityProvider
 {
+    /** ExtensionsPage::MANAGE_PERMISSION, written out: naming that class here would load the admin's page at every start. */
+    public const string EXTENSIONS_PAGE_PERMISSION = 'Manage:ExtensionsPage';
+
     public function registerCapabilities(CapellAgentBridgeCapabilityRegistry $registry): void
     {
         $this->registerReadPageCapabilities($registry);
@@ -351,7 +353,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
             risk: CapabilityRiskEnum::Read,
             actionClass: SearchPackagesCapabilityAction::class,
             requiredPackage: 'capell-app/core',
-            policyAbility: ExtensionsPage::MANAGE_PERMISSION,
+            policyAbility: self::EXTENSIONS_PAGE_PERMISSION,
             inputDataClass: SearchPackagesCapabilityInputData::class,
             outputDataClass: CapabilityResultData::class,
             inputSchema: CapabilitySchemas::searchPackagesInput(),
@@ -381,7 +383,7 @@ final class BuiltInAgentBridgeCapabilityProvider implements CapellAgentBridgeCap
             risk: CapabilityRiskEnum::Read,
             actionClass: InspectPackageCapabilityAction::class,
             requiredPackage: 'capell-app/core',
-            policyAbility: ExtensionsPage::MANAGE_PERMISSION,
+            policyAbility: self::EXTENSIONS_PAGE_PERMISSION,
             inputDataClass: PackageReferenceCapabilityInputData::class,
             outputDataClass: CapabilityResultData::class,
             inputSchema: CapabilitySchemas::packageReferenceInput(),

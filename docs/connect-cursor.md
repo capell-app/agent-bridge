@@ -39,4 +39,4 @@ Add `--local` to print a stdio entry that runs `php artisan mcp:start capell-sit
 
 ## Revoke access
 
-Open your user profile in the Capell admin and revoke the key in the Agent Bridge Tokens section.
+Open your user profile in the Capell admin and revoke the key in the Agent Bridge Tokens section. A key also stops working when its owner may no longer sign in to the admin.

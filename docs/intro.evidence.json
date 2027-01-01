@@ -43,16 +43,6 @@
         ]
     },
     {
-        "claim": "Saving a scratch draft, which visitors never see, needs only the assistant's confirmation, within 10 minutes by default.",
-        "evidence": [
-            "src/Support/AdminTools/AdminAgentToolCapabilities.php",
-            "src/Actions/InvokeAgentBridgeCapabilityPreviewAction.php",
-            "config/capell-agent-bridge.php",
-            "src/Support/AgentBridgeHumanApproval.php",
-            "resources/lang/en/admin.php"
-        ]
-    },
-    {
         "claim": "Agent Bridge has no AI of its own and works with an assistant you already use.",
         "evidence": ["composer.json"]
     },

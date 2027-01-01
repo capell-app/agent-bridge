@@ -23,6 +23,7 @@ use Capell\Core\EventSourcing\Rollback\RollbackChangeType;
 use Capell\Core\EventSourcing\Rollback\RollbackFieldChangeData;
 use Capell\Core\EventSourcing\Rollback\RollbackIssueData;
 use Capell\Core\EventSourcing\Rollback\RollbackPreviewData;
+use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\PageTree\PageTreeLock;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -177,13 +178,15 @@ final class ApplyPageRollbackCapabilityAction implements CapellAgentBridgeCapabi
     {
         try {
             $preview = BuildRollbackPreviewAction::run($page, $version);
+            // The preview keeps the page on its site, so the version itself says whether it is from one the person cannot reach.
+            $recorded = resolve(RollbackService::class)->targetStateAt((string) $page->uuid, $version);
         } catch (EventSourcingException) {
             throw ValidationException::withMessages([
                 'version' => __('capell-agent-bridge::admin.page_rollback_unavailable'),
             ]);
         }
 
-        AgentBridgePageAccess::authorizeRollbackTarget($user, $preview->targetState);
+        AgentBridgePageAccess::authorizeRollbackTarget($user, $recorded);
 
         return $preview;
     }

@@ -48,7 +48,7 @@ The key carries the scopes `capell.sites.read`, `capell.pages.read`, `capell.pag
 
 A typical session: search for a page, inspect it, preview a draft change, review the preview, have the person the key acts as approve it in the admin, then confirm it. The page is saved as a draft for an editor to publish from the admin.
 
-Ask `capell-site-list-capabilities` for each capability's input schema. For example, `capell.pages.create_draft` needs a `name`, and `capell.pages.update_draft` needs a `page_id` and the `expected_revision` read from an inspection, and works only on pages that are still drafts.
+Ask `capell-site-list-capabilities` for each capability's input schema. For example, `capell.pages.create_draft` needs a `name`, and `capell.pages.update_draft` needs a `page_id` and an `expected_revision`, which is the `current_version` that `capell.pages.versions` returns for that page, and works only on pages that are still drafts.
 
 ### Preview, approve, confirm
 
@@ -73,4 +73,4 @@ The public, read-only `/agent/v1` Agent Schema is separate. It needs no key and 
 
 ## Revoke access
 
-Open your user profile in the Capell admin and revoke the key in the Agent Bridge Tokens section. The agent loses access on its next request.
+Open your user profile in the Capell admin and revoke the key in the Agent Bridge Tokens section. The agent loses access on its next request. A key also stops working when its owner may no longer sign in to the admin.

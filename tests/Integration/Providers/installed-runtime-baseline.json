@@ -5,9 +5,9 @@
         "default": {
             "source": {
                 "ref": "HEAD",
-                "commit": "be4a49890ec835b8dc0eda972d9a064f722309da",
+                "commit": "53d33d4d4a52d6a92d801036cca492de3813b2d8",
                 "providers": {
-                    "Providers/AgentBridgeServiceProvider.php": "63e756c474e0109a8caf81f19cfd5b4545977147dce8f28672d88067221785bb",
+                    "Providers/AgentBridgeServiceProvider.php": "9efb1aa44dc81e7fb1cffb27fa659c9a9ab24a5f6da562acbb41d13e23888435",
                     "Providers/MigrationMetadataServiceProvider.php": "cb8b48ff8d8633c2882108fb68fa2dfde3de69421f0c84bed0cd4f4fbf3e0f38"
                 },
                 "configure": null
@@ -15,8 +15,7 @@
             "disabledContributions": [
                 "capell-agent-bridge.home",
                 "agent-bridge/capell/knowledge",
-                "agent-bridge/capell",
-                "capell:agent-bridge-prune-audit"
+                "agent-bridge/capell"
             ],
             "surfaces": {
                 "admin": [
@@ -3348,7 +3347,7 @@
                                         [
                                             "Capell\\AgentBridge\\Data\\CapabilityCommandPatternData",
                                             {
-                                                "expression": "/^schedule\\s+(?:the\\s+)?(?<page>.+?)\\s+page\\s+(?:to\\s+)?(?:unpublish|expire|go\\s+offline)\\s+(?:at|for|on)\\s+(?<unpublish_at>.+)$/i",
+                                                "expression": "/^schedule\\s+(?:the\\s+)?(?<page>.+?)\\s+page\\s+(?:to\\s+)?(?:unpublish|expire|(?:go|come)\\s+offline)\\s+(?:at|for|on)\\s+(?<unpublish_at>.+)$/i",
                                                 "fields": {
                                                     "page": ["page"],
                                                     "unpublish_at": [
@@ -3366,7 +3365,7 @@
                                     "description": "Schedule an allowed page to unpublish at a future ISO 8601 date and time.",
                                     "discoveryPriority": 60,
                                     "examples": [
-                                        "Schedule the Summer campaign page to come offline at midnight on 1 September."
+                                        "Schedule the Summer campaign page to go offline at 18:00 next Friday."
                                     ],
                                     "inputDataClass": "Capell\\AgentBridge\\Data\\Capabilities\\TransitionPagePublicationCapabilityInputData",
                                     "inputSchema": {
@@ -4418,6 +4417,15 @@
                             "prefix": null,
                             "where": []
                         }
+                    ]
+                ],
+                "schedule": [
+                    [
+                        "'<php>' 'artisan' capell:agent-bridge-prune-audit",
+                        "0 0 * * *",
+                        null,
+                        true,
+                        null
                     ]
                 ],
                 "tagged-consumers": {

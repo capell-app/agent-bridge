@@ -2,13 +2,23 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\AgentBridge\Data\AuthenticatedAgentBridgeClientData;
 use Capell\AgentBridge\Http\Middleware\AuthenticateCapellAgentBridgeToken;
 use Capell\AgentBridge\Models\CapellAgentBridgeToken;
+use Capell\AgentBridge\Tests\Fixtures\PanelUser;
+use Capell\AgentBridge\Tests\Fixtures\RoleUser;
 use Capell\AgentBridge\Tests\Fixtures\User;
 use Carbon\CarbonImmutable;
+use Filament\Facades\Filament;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
+use Filament\PanelRegistry;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Spatie\Permission\Models\Role;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 it('rejects requests without an agent bridge bearer token', function (): void {
     $response = (new AuthenticateCapellAgentBridgeToken)->handle(
@@ -255,4 +265,103 @@ it('updates last_used_at when outside the throttle window', function (): void {
     throw_if($token->last_used_at === null, RuntimeException::class, 'Expected token last_used_at to be populated.');
 
     expect($token->last_used_at->format('Y-m-d H:i:s'))->not->toBe($staleTimestamp->format('Y-m-d H:i:s'));
+});
+
+it('stops a key when its owner may no longer sign in to the admin', function (): void {
+    resolve(PanelRegistry::class)->register(Panel::make()->id(AdminPanelEntrypoint::panel())->path('admin'));
+    $user = PanelUser::query()->create(['name' => 'Ada', 'email' => 'ada@example.test', 'password' => 'secret']);
+    $token = new CapellAgentBridgeToken;
+    $token->forceFill([
+        'name' => 'Key of Ada',
+        'token_hash' => CapellAgentBridgeToken::hashPlainTextToken('key-of-ada'),
+        'scopes' => ['capell.pages.read'],
+    ]);
+    $token->user()->associate($user);
+    $token->save();
+    $ask = fn (): SymfonyResponse => (new AuthenticateCapellAgentBridgeToken)->handle(
+        Request::create('/agent-bridge/capell', server: ['HTTP_AUTHORIZATION' => 'Bearer key-of-ada']),
+        fn (Request $request): Response => response('ok'),
+    );
+
+    expect($ask()->getStatusCode())->toBe(200);
+
+    $user->update(['name' => 'Left the team']);
+
+    expect($ask()->getStatusCode())->toBe(401)
+        ->and($ask()->getContent())->toBe(__('capell-agent-bridge::messages.auth.owner_cannot_sign_in'));
+});
+
+it('keeps a key working on a node that has no admin', function (): void {
+    $user = PanelUser::query()->create(['name' => 'Ada', 'email' => 'ada@example.test', 'password' => 'secret']);
+    $token = new CapellAgentBridgeToken;
+    $token->forceFill([
+        'name' => 'Key of Ada',
+        'token_hash' => CapellAgentBridgeToken::hashPlainTextToken('key-of-ada'),
+        'scopes' => ['capell.pages.read'],
+    ]);
+    $token->user()->associate($user);
+    $token->save();
+
+    $status = (new AuthenticateCapellAgentBridgeToken)->handle(
+        Request::create('/agent-bridge/capell', server: ['HTTP_AUTHORIZATION' => 'Bearer key-of-ada']),
+        fn (Request $request): Response => response('ok'),
+    )->getStatusCode();
+
+    expect($status)->toBe(200);
+});
+
+/** The answer to a request with a key of this person, on a node where no admin panel is registered. */
+function answerWithoutAdmin(FilamentUser&Model $owner): Response
+{
+    expect(Filament::getPanels())->toBe([]);
+    $token = new CapellAgentBridgeToken;
+    $token->forceFill([
+        'name' => 'Key of a colleague',
+        'token_hash' => CapellAgentBridgeToken::hashPlainTextToken('key-of-a-colleague'),
+        'scopes' => ['capell.pages.read'],
+    ]);
+    $token->user()->associate($owner);
+    $token->save();
+
+    $response = (new AuthenticateCapellAgentBridgeToken)->handle(
+        Request::create('/agent-bridge/capell', server: ['HTTP_AUTHORIZATION' => 'Bearer key-of-a-colleague']),
+        fn (Request $request): Response => response('ok'),
+    );
+    assert($response instanceof Response);
+
+    return $response;
+}
+
+it('refuses the key of a person who may no longer sign in, on a node that has no admin', function (): void {
+    $owner = PanelUser::query()->create(['name' => 'Left the team', 'email' => 'ada@example.test', 'password' => 'secret']);
+
+    $response = answerWithoutAdmin($owner);
+
+    expect($response->getStatusCode())->toBe(401)
+        ->and($response->getContent())->toBe(__('capell-agent-bridge::messages.auth.owner_cannot_sign_in'));
+});
+
+it('reads the roles of a person on a node that has no admin', function (?string $role, int $status): void {
+    config()->set('filament-shield');
+    $owner = RoleUser::query()->create(['name' => 'Ada', 'email' => 'ada@example.test', 'password' => 'secret']);
+
+    if ($role !== null) {
+        $owner->assignRole(Role::findOrCreate($role, 'web'));
+    }
+
+    expect(answerWithoutAdmin($owner)->getStatusCode())->toBe($status);
+})->with([
+    'a role that may sign in' => ['panel_user', 200],
+    'the highest role' => ['super_admin', 200],
+    'another role' => ['reader', 401],
+    'no role' => [null, 401],
+]);
+
+it('refuses a key and says why when the question cannot be answered', function (): void {
+    $owner = PanelUser::query()->create(['name' => 'Cannot be read', 'email' => 'ada@example.test', 'password' => 'secret']);
+
+    $response = answerWithoutAdmin($owner);
+
+    expect($response->getStatusCode())->toBe(401)
+        ->and($response->getContent())->toBe(__('capell-agent-bridge::messages.auth.owner_sign_in_unknown'));
 });

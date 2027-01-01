@@ -8,7 +8,9 @@ use BackedEnum;
 use Capell\AgentBridge\Actions\RevertAgentBridgeAuditEntryAction;
 use Capell\AgentBridge\Exceptions\AgentBridgeRevertRefusedException;
 use Capell\AgentBridge\Models\CapellAgentBridgeAuditEntry;
+use Capell\AgentBridge\Support\AgentBridgeTokenManagementAccess;
 use Filament\Actions\Action;
+use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Support\Icons\Heroicon;
@@ -30,6 +32,14 @@ final class AgentBridgeAuditEntriesRelationManager extends RelationManager
 
     /** @var array<int, bool> answered per request; not kept between requests */
     private array $revertableEntries = [];
+
+    /** Everybody may read what their own assistant did. Somebody else's history needs the permission for it. */
+    #[Override]
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return AgentBridgeTokenManagementAccess::mayViewHistory(Filament::auth()->user() ?? auth()->user(), $ownerRecord)
+            && parent::canViewForRecord($ownerRecord, $pageClass);
+    }
 
     #[Override]
     public static function getTitle(Model $ownerRecord, string $pageClass): string

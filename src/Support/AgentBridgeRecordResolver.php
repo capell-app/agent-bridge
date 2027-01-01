@@ -120,16 +120,13 @@ final class AgentBridgeRecordResolver
             return $page;
         }
 
-        $matches = $this->searchPages(
-            user: $user,
-            search: $reference,
-            siteReference: $siteReference,
-            limit: 11,
-            with: $with,
-        );
-        $exact = $matches
+        // The page that is called exactly this may sort behind many whose names only contain it.
+        $exact = $this->searchPages(user: $user, search: $reference, siteReference: $siteReference, limit: 11, with: $with, wholeOnly: true)
             ->filter(fn (Page $page): bool => $this->pageMatchesExactly($page, $reference))
             ->values();
+        $matches = $exact->isNotEmpty()
+            ? $exact
+            : $this->searchPages(user: $user, search: $reference, siteReference: $siteReference, limit: 11, with: $with);
 
         if ($exact->count() === 1) {
             return $exact->firstOrFail();
@@ -161,17 +158,21 @@ final class AgentBridgeRecordResolver
         int $limit = 10,
         array $with = [],
         int $offset = 0,
+        bool $wholeOnly = false,
     ): Collection {
         $search = trim($search);
-        $limit = max(1, min(50, $limit));
+        // One more than the largest page of results, so a caller can tell that more pages follow.
+        $limit = max(1, min(51, $limit));
 
         if ($search === '') {
             return new Collection;
         }
 
         $path = $this->urlPath($search);
-        $like = '%' . addcslashes($search, '%_\\') . '%';
-        $pathLike = '%' . addcslashes(ltrim($path, '/'), '%_\\') . '%';
+        $anything = $wholeOnly ? '' : '%';
+        $like = $anything . addcslashes($search, '%_\\') . $anything;
+        $slugLike = $anything . addcslashes(ltrim($path, '/'), '%_\\') . $anything;
+        $pathLike = $wholeOnly ? '/' . $slugLike : $slugLike;
 
         /** @var Builder<Page> $query */
         $query = Page::query();
@@ -182,13 +183,13 @@ final class AgentBridgeRecordResolver
             $query->where('site_id', $site->getKey());
         }
 
-        $query->where(function (Builder $query) use ($like, $pathLike): void {
+        $query->where(function (Builder $query) use ($like, $slugLike, $pathLike): void {
             $query
                 ->where(TableName::resolve('pages') . '.name', 'like', $like)
-                ->orWhereHas('translations', function (BuilderContract $query) use ($like, $pathLike): void {
+                ->orWhereHas('translations', function (BuilderContract $query) use ($like, $slugLike): void {
                     $query
                         ->where('title', 'like', $like)
-                        ->orWhere('meta->slug', 'like', $pathLike);
+                        ->orWhere('meta->slug', 'like', $slugLike);
                 })
                 ->orWhereHas(
                     'pageUrls',

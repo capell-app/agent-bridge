@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 use Capell\Admin\Enums\CapellPermission;
 use Capell\AgentBridge\Actions\CreateAgentBridgeTokenAction;
+use Capell\AgentBridge\Actions\Pages\PreviewPageRollbackCapabilityAction;
 use Capell\AgentBridge\Support\AgentBridgePageRevertPoints;
 use Capell\AgentBridge\Tests\Fixtures\SiteAssignedUser;
 use Capell\AgentBridge\Tests\Support\PageCopyInWorkspace;
 use Capell\AgentBridge\Tests\TestCase;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\EventSourcing\Aggregates\PageAggregate;
+use Capell\Core\EventSourcing\Rollback\RollbackPreviewData;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\EventSourcing\Serializers\PageStateSerializer;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
@@ -36,6 +38,12 @@ beforeEach(function (): void {
     resolve(EventSourcedRegistry::class)->register(Page::class, PageAggregate::class, PageStateSerializer::class);
     Gate::before(static fn (): bool => true);
 });
+
+/** Whether this Core keeps the address of now on a restore. An older one brings the old address back. */
+function pageHistoryKeepsAddress(): bool
+{
+    return property_exists(RollbackPreviewData::class, 'oldAddresses');
+}
 
 /**
  * A page on the given site saved three times by an editor: its title goes from First to
@@ -293,12 +301,13 @@ it('reports a restore blocked by a URL another page now uses, and changes nothin
     $run = pageHistoryRun($this, pageHistoryToken(), 'capell.pages.preview_rollback', ['page_id' => $page->getKey(), 'to_version' => 1]);
 
     expect(data_get($run, 'result.ok'))->toBeTrue()
-        ->and(data_get($run, 'result.data.blocked'))->toBeTrue()
+        ->and(data_get($run, 'result.data.blocked'))->toBe(! pageHistoryKeepsAddress())
         ->and(data_get($run, 'result.data.current_version'))->toBe(3)
         ->and(data_get($run, 'result.data.to_version'))->toBe(1)
-        ->and(array_column(pageHistoryItems($run, 'result.data.blocking_issues'), 'code'))->toBe(['page_url_conflict'])
-        ->and(collect(pageHistoryItems($run, 'result.data.changes'))->pluck('path')->all())->toContain('translations.' . pageHistoryLanguage() . '.title', 'urls.' . pageHistoryLanguage())
-        ->and(data_get($run, 'result.data.blocking_issues.0.path'))->toBe('pageUrls.history-one')
+        ->and(array_column(pageHistoryItems($run, 'result.data.blocking_issues'), 'code'))->toBe(pageHistoryKeepsAddress() ? [] : ['page_url_conflict'])
+        ->and(collect(pageHistoryItems($run, 'result.data.changes'))->pluck('path')->all())->toContain('translations.' . pageHistoryLanguage() . '.title')
+        ->and(in_array('urls.' . pageHistoryLanguage(), array_column(pageHistoryItems($run, 'result.data.changes'), 'path'), true))->toBe(! pageHistoryKeepsAddress())
+        ->and(data_get($run, 'result.data.blocking_issues.0.path'))->toBe(pageHistoryKeepsAddress() ? null : 'pageUrls.history-one')
         // The check names what would change but carries no field values.
         ->and(json_encode(data_get($run, 'result.data.changes'), JSON_THROW_ON_ERROR))->not->toContain('First title')
         ->and(data_get($run, 'contentTrust.untrustedFields'))->toContain('result.data')
@@ -438,8 +447,9 @@ it('compares and checks a restore without showing hidden property values, URL no
             'translations.' . $code . '.title',
             'properties.product.tagline',
         ])
-        ->and(data_get($restore, 'result.data.blocked'))->toBeTrue()
-        ->and(pageHistoryItems($restore, 'result.data.blocking_issues'))->toBe([[
+        // The restore keeps the addresses of now, so the one another page took is not in its way.
+        ->and(data_get($restore, 'result.data.blocked'))->toBe(! pageHistoryKeepsAddress())
+        ->and(pageHistoryItems($restore, 'result.data.blocking_issues'))->toBe(pageHistoryKeepsAddress() ? [] : [[
             'code' => 'page_url_conflict',
             'message' => 'A URL this version used is now in use by another page. Open the page, then History in the Publish panel to see which.',
             'path' => null,
@@ -552,7 +562,7 @@ it('names the way to History as the page editor shows it, in every language', fu
     app()->setLocale($locale);
 
     foreach (['page_rollback_issue_other', 'page_rollback_issue_url_conflict'] as $key) {
-        expect((string) __('capell-agent-bridge::admin.' . $key))
+        expect(PreviewPageRollbackCapabilityAction::historyMessage($key))
             ->toContain((string) __('capell-admin::publish_panel.title'))
             ->toContain((string) __('capell-admin::event-sourcing.version_history'));
     }

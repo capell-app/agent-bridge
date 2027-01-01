@@ -12,6 +12,7 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -74,7 +75,17 @@ final class CreateAgentBridgeTokenAction
         ]);
 
         $token->user()->associate($user);
-        $token->save();
+
+        DB::transaction(static function () use ($token, $user): void {
+            $token->save();
+
+            // Nobody is signed in on the command line, where the owner's own account is named.
+            AuditAgentBridgeCapabilityAction::run(
+                event: 'capell_agent-bridge.token.created',
+                token: $token,
+                user: auth()->user() ?? $user,
+            );
+        });
 
         return [
             'token' => $token,

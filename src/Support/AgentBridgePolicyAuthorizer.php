@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\AgentBridge\Support;
 
+use Capell\Admin\Enums\CapellPermission;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Admin\Support\SiteScope;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -17,6 +19,20 @@ final class AgentBridgePolicyAuthorizer
     /** Held by a global administrator, for commands that change the whole installation. */
     public const string GLOBAL_ADMIN_ABILITY = 'capell-agent-bridge.global-admin';
 
+    /**
+     * Extensions and upgrades belong to the whole installation, so Core decides for whom the right to manage
+     * them counts, as it does for the Extensions and Upgrade pages. The Gate has to allow them as well.
+     */
+    public static function countsFor(Authenticatable $actor, string $ability): bool
+    {
+        $belongsToInstallation = in_array($ability, [
+            CapellPermission::ManageExtensions->name(),
+            CapellPermission::RunUpgrades->name(),
+        ], true);
+
+        return ! $belongsToInstallation || CapellAbility::allowsFor($actor, $ability);
+    }
+
     public function authorize(
         ?Authenticatable $actor,
         string $ability,
@@ -29,6 +45,7 @@ final class AgentBridgePolicyAuthorizer
         );
 
         Gate::forUser($actor)->authorize($ability, $arguments);
+        throw_unless(self::countsFor($actor, $ability), AuthorizationException::class);
 
         return $actor;
     }
@@ -39,7 +56,8 @@ final class AgentBridgePolicyAuthorizer
         mixed $arguments = [],
     ): bool {
         return $actor instanceof Authenticatable
-            && Gate::forUser($actor)->allows($ability, $arguments);
+            && Gate::forUser($actor)->allows($ability, $arguments)
+            && self::countsFor($actor, $ability);
     }
 
     public function authorizeGlobalAdmin(?Authenticatable $actor): Authenticatable

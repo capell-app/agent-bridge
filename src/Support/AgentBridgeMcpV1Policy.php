@@ -641,7 +641,7 @@ final class AgentBridgeMcpV1Policy
             'layout' => $this->namedKey($page['layout'] ?? null),
             'parent_id' => $this->nullableIntegerValue($page['parent_id'] ?? null),
             'publishing_state' => $this->string($page['publishing_state'] ?? null),
-            'urls' => array_values(array_filter(array_map($this->publicUrl(...), $this->list($page['urls'] ?? null)))),
+            'urls' => array_values(array_filter(array_map($this->pageAddress(...), $this->list($page['urls'] ?? null)))),
             'translations' => $this->arrayItems($page['translations'] ?? null, fn (array $translation): array => [
                 'language' => $this->namedKey($translation['language'] ?? null, includeCode: true),
                 'title' => $this->string($translation['title'] ?? null),
@@ -813,7 +813,7 @@ final class AgentBridgeMcpV1Policy
             'title' => $this->string($data['title'] ?? null),
             'slug' => $this->string($data['slug'] ?? null),
             'publishing_state' => $this->string($data['publishing_state'] ?? null),
-            'urls' => array_values(array_filter(array_map($this->publicUrl(...), $this->list($data['urls'] ?? null)))),
+            'urls' => array_values(array_filter(array_map($this->pageAddress(...), $this->list($data['urls'] ?? null)))),
             'resolved' => [
                 'site' => $this->namedKey(data_get($data, 'resolved.site')),
                 'page_type' => $this->namedKey(data_get($data, 'resolved.page_type')),
@@ -935,6 +935,20 @@ final class AgentBridgeMcpV1Policy
         return $this->integerValue($value);
     }
 
+    /** Pages store their address as a path on their site, such as /about. */
+    private function pageAddress(mixed $value): ?string
+    {
+        if (! is_string($value) || str_contains($value, '://')) {
+            return $this->publicUrl($value);
+        }
+
+        if ($value === '' || str_starts_with($value, '//') || preg_match('/[?#:\\\\\s]/', $value) === 1) {
+            return null;
+        }
+
+        return $this->isAuthoringPath('/' . ltrim($value, '/')) ? null : $value;
+    }
+
     private function publicUrl(mixed $value): ?string
     {
         if (! is_string($value) || filter_var($value, FILTER_VALIDATE_URL) === false) {
@@ -947,13 +961,18 @@ final class AgentBridgeMcpV1Policy
             return null;
         }
 
-        $path = strtolower((string) ($parts['path'] ?? '/'));
+        return $this->isAuthoringPath((string) ($parts['path'] ?? '/')) ? null : $value;
+    }
+
+    private function isAuthoringPath(string $path): bool
+    {
+        $path = strtolower($path);
 
         return str_starts_with($path, '/admin')
             || str_starts_with($path . '/', '/' . strtolower(AdminPanelEntrypoint::panelPath()) . '/')
             || str_starts_with($path, '/filament')
             || str_starts_with($path, '/editor')
-            || str_contains($path, '/edit') ? null : $value;
+            || str_contains($path, '/edit');
     }
 
     /** @return array{format: 'plain_text', text: string}|null */

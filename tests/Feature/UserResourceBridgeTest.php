@@ -262,6 +262,19 @@ it('summarizes token status without exposing token secrets', function (): void {
         ->and($summaryText)->not->toContain($token->token_hash);
 });
 
+it('does not count a withdrawn token as active or as the next to expire', function (): void {
+    $user = createAgentBridgeUser('withdrawn@example.test');
+    $token = createAgentBridgeTokenFor($user, 'Withdrawn token', 'withdrawn-token', now()->addDay());
+    $token->forceFill(['is_enabled' => false, 'revoked_at' => now()])->save();
+
+    expect((new AgentBridgeUserSchemaExtender)->summarizeUserActivity($user))->toMatchArray([
+        'tokens' => 1,
+        'active' => 0,
+        'expired' => 0,
+        'next_expiry' => '-',
+    ]);
+});
+
 it('extends user sidebar components and relation managers for persisted users', function (): void {
     $user = createAgentBridgeUser('sidebar@example.test');
     $expiredToken = createAgentBridgeTokenFor($user, 'Expired token', 'expired-token', now()->subDay());
